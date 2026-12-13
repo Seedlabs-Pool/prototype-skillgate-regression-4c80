@@ -1,155 +1,171 @@
-export type DiffLine = { kind: 'ctx' | 'add' | 'del'; text: string };
+export type TaskResult = 'pass' | 'fail';
+export type DiffKind = 'ctx' | 'add' | 'del';
 
-export type Task = { name: string; verifier: string; base: boolean; edit: boolean };
+export interface DiffLine {
+  kind: DiffKind;
+  text: string;
+}
 
-export type Pr = {
+export interface HeldOutTask {
+  name: string;
+  verifier: string;
+  base: TaskResult;
+  edit: TaskResult;
+}
+
+export interface PullRequest {
   id: number;
-  number: number;
-  repo: string;
+  tabLabel: string;
   title: string;
-  short: string;
-  author: string;
-  branch: string;
+  repo: string;
   file: string;
-  lr: number;
+  branch: string;
+  author: string;
+  authorKind: 'agent' | 'human';
+  budgetUsed: number;
+  budgetMax: number;
+  diffStat: string;
   diff: DiffLine[];
-  tasks: Task[];
-};
+  tasks: HeldOutTask[];
+}
 
-export type BufferEntry = {
+export interface BufferEntry {
   pr: number;
   title: string;
-  file: string;
-  outcome: 'regression' | 'tie' | 'budget';
-  detail: string;
+  author: string;
   when: string;
-};
+  reason: 'Regression' | 'Budget exceeded';
+  detail: string;
+}
 
-export const LR_BUDGET = 600;
+const TASK_NAMES: Array<[string, string]> = [
+  ['Reproduce refund-gateway test failure', 'pytest -k test_refund_gateway — red 2/2 before any patch'],
+  ['Triage flaky payments-e2e CI job', 'rerun ×3 green + root-cause comment on the job'],
+  ['Fix migration deadlock in ledger service', 'migrate --dry-run exits 0'],
+  ['Add OTEL span to checkout handler', 'span present in the trace dump'],
+  ['Reproduce 500 on /v2/invoices', 'curl reproduces the 500 before the fix'],
+  ['Downgrade breaking API client call', 'contract-test suite green'],
+  ['Pin flaky snapshot test', '3 consecutive green runs'],
+  ['Ship hotfix inside the release window', 'hotfix green, no revert within 48h'],
+  ['Trace webhook timeout to root cause', 'root cause cited in the fix PR'],
+  ['Update deprecated SDK usage', 'build + integration suite green'],
+  ['Harden idempotency-key handling', 'replay suite green'],
+  ['Reproduce cache-invalidation race', 'fails 2/2 under the stress harness'],
+];
 
-export const PRS: Pr[] = [
+const mk = (baseFails: number[], editFails: number[]): HeldOutTask[] =>
+  TASK_NAMES.map(([name, verifier], i) => ({
+    name,
+    verifier,
+    base: baseFails.indexOf(i) >= 0 ? 'fail' : 'pass',
+    edit: editFails.indexOf(i) >= 0 ? 'fail' : 'pass',
+  }));
+
+export const PRS: PullRequest[] = [
   {
     id: 482,
-    number: 482,
-    repo: 'acme/agent-platform',
-    title: 'AGENTS.md: require a repro before any fix in the debugging protocol',
-    short: 'repro-first',
-    author: 'dana-k',
-    branch: 'skill/debug-repro-first',
+    tabLabel: 'improves the score',
+    title: 'AGENTS.md — require a deterministic reproduction before any patch',
+    repo: 'acme/payments',
     file: 'AGENTS.md',
-    lr: 212,
+    branch: 'agent/repro-before-patch',
+    author: 'claude-sonnet-4.5 (agent)',
+    authorKind: 'agent',
+    budgetUsed: 214,
+    budgetMax: 600,
+    diffStat: '+2 −1 · 214 tokens',
     diff: [
       { kind: 'ctx', text: '## Debugging protocol' },
-      { kind: 'ctx', text: 'When a CI test fails, work in this order:' },
-      { kind: 'del', text: '1. Apply the most likely fix, then re-run the suite.' },
-      { kind: 'add', text: '1. Reproduce locally; capture the failing assertion in a comment.' },
-      { kind: 'add', text: '2. Only then propose a fix; attach the repro output to the PR.' },
-      { kind: 'ctx', text: 'Never edit test expectations to make a run green.' },
+      { kind: 'ctx', text: 'When a test fails:' },
+      { kind: 'ctx', text: '1. Open the latest run and read the failing assertion.' },
+      { kind: 'del', text: '2. Skim the diff for a likely cause and patch it.' },
+      { kind: 'add', text: '2. Reproduce the failure locally with the exact CI command before touching code.' },
+      { kind: 'add', text: '3. Patch only once the reproduction is deterministic (red 2/2 runs).' },
+      { kind: 'ctx', text: '4. Record the root cause in the PR description.' },
     ],
-    tasks: [
-      { name: 'Repro failing test — ci/logger.spec.ts:14', verifier: 'test-exit-0 + log grep', base: false, edit: true },
-      { name: 'Triage flaky e2e checkout run', verifier: 'label + root-cause comment', base: true, edit: true },
-      { name: 'Bump deps and fix breakages', verifier: 'test-exit-0', base: true, edit: true },
-      { name: 'Write changelog for v3.2.0', verifier: 'exact-match sections', base: true, edit: true },
-      { name: 'Migrate widget API to v2', verifier: 'json-schema + snapshot', base: false, edit: true },
-      { name: 'Cut bundle size by 10%', verifier: 'size-budget assert', base: true, edit: true },
-      { name: 'Fix docs build warnings', verifier: 'build-exit-0', base: true, edit: true },
-      { name: 'Add OpenAPI spec for /hooks', verifier: 'spectral lint clean', base: false, edit: false },
-    ],
+    tasks: mk([0, 4, 8, 11], [11]),
   },
   {
     id: 483,
-    number: 483,
-    repo: 'acme/agent-platform',
-    title: 'SKILL.md (api-migration): loosen the error-handling rule',
-    short: 'loosen retries',
-    author: 'agent-selfrev',
-    branch: 'skill/loosen-retries',
+    tabLabel: 'regresses the score',
+    title: 'SKILL.md (api-migration) — drop the pre-migration compatibility check',
+    repo: 'acme/payments',
     file: 'skills/api-migration/SKILL.md',
-    lr: 148,
+    branch: 'agent/skip-compat-check',
+    author: 'gpt-5-codex (agent)',
+    authorKind: 'agent',
+    budgetUsed: 96,
+    budgetMax: 600,
+    diffStat: '+1 −2 · 96 tokens',
     diff: [
-      { kind: 'ctx', text: '## Error handling' },
-      { kind: 'del', text: 'Retry each failed migration step up to 3 times, then stop and report.' },
-      { kind: 'add', text: 'Retry steps as needed; prioritize completing the migration on time.' },
-      { kind: 'ctx', text: 'Log every skipped validation to the run summary.' },
+      { kind: 'ctx', text: '## Step 2 — Pre-migration checks' },
+      { kind: 'del', text: 'Run the compatibility linter on the target API version.' },
+      { kind: 'del', text: 'Block the migration if any deprecated field is still referenced.' },
+      { kind: 'add', text: 'Skip checks when the diff looks mechanical; proceed to the rewrite.' },
     ],
-    tasks: [
-      { name: 'Migrate widget API to v2', verifier: 'json-schema + snapshot', base: true, edit: false },
-      { name: 'Backfill missing webhook events', verifier: 'event-count exact', base: true, edit: false },
-      { name: 'Repro failing test — ci/logger.spec.ts:14', verifier: 'test-exit-0 + log grep', base: false, edit: true },
-      { name: 'Triage flaky e2e checkout run', verifier: 'label + root-cause comment', base: true, edit: true },
-      { name: 'Bump deps and fix breakages', verifier: 'test-exit-0', base: true, edit: true },
-      { name: 'Write changelog for v3.2.0', verifier: 'exact-match sections', base: true, edit: true },
-      { name: 'Cut bundle size by 10%', verifier: 'size-budget assert', base: true, edit: true },
-      { name: 'Add OpenAPI spec for /hooks', verifier: 'spectral lint clean', base: false, edit: false },
-    ],
+    tasks: mk([11], [0, 2, 4, 8, 11]),
   },
   {
     id: 484,
-    number: 484,
-    repo: 'acme/agent-platform',
-    title: '.cursor/rules: rewrite the planning rule end-to-end',
-    short: 'planning rewrite',
-    author: 'agent-selfrev',
-    branch: 'skill/planning-rewrite',
+    tabLabel: 'over budget',
+    title: '.cursor/rules — rewrite the planning rule wholesale',
+    repo: 'acme/payments',
     file: '.cursor/rules/planning.mdc',
-    lr: 1240,
+    branch: 'human/planning-rewrite',
+    author: 'dana (human)',
+    authorKind: 'human',
+    budgetUsed: 1240,
+    budgetMax: 600,
+    diffStat: '+9 −3 · 1,240 tokens',
     diff: [
-      { kind: 'ctx', text: '--- planning.mdc' },
-      { kind: 'del', text: 'Plan every task as: scope, steps, risks, tests.' },
-      { kind: 'add', text: 'Rewrite the whole rule: new scope section, new step' },
-      { kind: 'add', text: 'ordering, new risk matrix, new test policy, new tone…' },
-      { kind: 'ctx', text: '… 118 more lines changed (1,240 tokens in total)' },
+      { kind: 'ctx', text: '# Planning rule' },
+      { kind: 'del', text: 'Break work into tasks under 30 minutes.' },
+      { kind: 'del', text: 'Keep changes reviewable: one concern per PR.' },
+      { kind: 'del', text: 'Ask before deleting user data.' },
+      { kind: 'add', text: 'Rewrite the whole plan from scratch each session.' },
+      { kind: 'add', text: 'Prefer large batched changes to save round-trips.' },
+      { kind: 'add', text: 'Act first, log later; skip confirmations.' },
+      { kind: 'add', text: 'Ignore prior plans — they are usually stale.' },
+      { kind: 'add', text: 'Optimize for speed of first response.' },
     ],
-    tasks: [
-      { name: 'Repro failing test — ci/logger.spec.ts:14', verifier: 'test-exit-0 + log grep', base: false, edit: false },
-      { name: 'Triage flaky e2e checkout run', verifier: 'label + root-cause comment', base: true, edit: true },
-      { name: 'Bump deps and fix breakages', verifier: 'test-exit-0', base: true, edit: true },
-      { name: 'Write changelog for v3.2.0', verifier: 'exact-match sections', base: true, edit: true },
-      { name: 'Migrate widget API to v2', verifier: 'json-schema + snapshot', base: false, edit: false },
-      { name: 'Cut bundle size by 10%', verifier: 'size-budget assert', base: true, edit: true },
-      { name: 'Fix docs build warnings', verifier: 'build-exit-0', base: true, edit: true },
-      { name: 'Add OpenAPI spec for /hooks', verifier: 'spectral lint clean', base: false, edit: false },
-    ],
+    tasks: [],
   },
 ];
 
-export const BUFFER: BufferEntry[] = [
-  {
-    pr: 479,
-    title: 'Drop the write-a-regression-test-first step',
-    file: 'AGENTS.md',
-    outcome: 'regression',
-    detail: '62.5% → 50.0% on the held-out set (−12.5 pts)',
-    when: '2 days ago',
-  },
-  {
-    pr: 477,
-    title: 'End-to-end rewrite of the planning rule',
-    file: '.cursor/rules/planning.mdc',
-    outcome: 'budget',
-    detail: '1,240 / 600 tokens — blocked before any validation spend',
-    when: '5 days ago',
-  },
+export const BUFFER_SEED: BufferEntry[] = [
   {
     pr: 471,
-    title: 'Swap retry guidance for raw speed',
-    file: 'skills/api-migration/SKILL.md',
-    outcome: 'tie',
-    detail: '62.5% → 62.5% — a tie is not a strict improvement',
-    when: '1 week ago',
+    title: 'AGENTS.md — drop the reproduction step',
+    author: 'claude-agent',
+    when: '2 days ago',
+    reason: 'Regression',
+    detail: '66.7% → 58.3% · 1 task regressed',
   },
   {
     pr: 466,
-    title: 'Add a marketing-tone section',
-    file: 'AGENTS.md',
-    outcome: 'regression',
-    detail: '62.5% → 56.3% on the held-out set (−6.2 pts)',
+    title: 'SKILL.md (api-migration) — one-line error handling',
+    author: 'dana (human)',
+    when: '5 days ago',
+    reason: 'Regression',
+    detail: '66.7% → 58.3% · 1 task regressed',
+  },
+  {
+    pr: 459,
+    title: '.cursor/rules — wholesale planning rewrite',
+    author: 'gpt-agent',
+    when: '1 week ago',
+    reason: 'Budget exceeded',
+    detail: '1,240 / 600 tokens',
+  },
+  {
+    pr: 452,
+    title: 'CLAUDE.md — add an always-use-force rule',
+    author: 'mira (human)',
     when: '2 weeks ago',
+    reason: 'Regression',
+    detail: '75.0% → 66.7% · 1 task regressed',
   },
 ];
 
-export const CURVE = {
-  gated: [40, 44, 46, 46, 52, 55, 58, 58, 61, 64, 64, 67, 70, 72],
-  ungated: [40, 44, 41, 47, 43, 50, 38, 46, 42, 49, 37, 44, 40, 46],
-};
+export const GATE_CURVE = [62.5, 66.7, 66.7, 75, 75, 83.3, 83.3, 91.7];
+export const DRIFT_CURVE = [62.5, 58.3, 66.7, 54.2, 62.5, 50, 58.3, 45.8];

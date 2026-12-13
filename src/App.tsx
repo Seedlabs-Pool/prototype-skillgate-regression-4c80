@@ -1,387 +1,286 @@
-import { useState } from 'react';
-import { BUFFER, type BufferEntry } from './data';
-import { PrPanel } from './PrPanel';
-import { HistoryChart } from './HistoryChart';
-import {
-  Logo,
-  IconShield,
-  IconArrowRight,
-  IconCheck,
-  IconFlask,
-  IconGauge,
-  IconLayers,
-  IconLock,
-} from './icons';
+import GateDemo from './GateDemo';
+import HistoryChart from './HistoryChart';
+import { LogoMark, IconShield, IconBranch, IconFlask, IconArrow, IconCheck, IconX } from './icons';
 
-const OUTCOME_LABEL: Record<BufferEntry['outcome'], string> = {
-  regression: 'Regression',
-  tie: 'Tie — not strict',
-  budget: 'Over budget',
-};
-
-const CSS = `
-:root { color-scheme: dark; }
-* { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: #0B1220; color: #E7EEF7; font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
-h1, h2, h3 { margin: 0; line-height: 1.2; }
-p { margin: 0; }
-a { color: inherit; }
-button { font-family: inherit; }
-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; background: #0C1526; border: 1px solid #1D2A44; border-radius: 6px; padding: 1px 6px; font-size: 12.5px; color: #9FB6E8; }
-.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-
-.site-head { position: sticky; top: 0; z-index: 30; background: rgba(11, 18, 32, 0.9); backdrop-filter: blur(10px); border-bottom: 1px solid #16223C; }
-.head-inner { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; min-height: 64px; padding-top: 8px; padding-bottom: 8px; }
-.brand { display: flex; align-items: center; gap: 10px; margin-right: auto; }
-.brand-name { font-weight: 700; font-size: 17px; letter-spacing: 0.2px; }
-.brand-tag { font-size: 13px; color: #A9B7C9; line-height: 1.3; }
-.head-nav { display: flex; gap: 18px; }
-.head-nav a { color: #C6D2E2; text-decoration: none; font-size: 14.5px; font-weight: 500; }
-.head-nav a:hover { color: #fff; }
-@media (max-width: 760px) { .head-nav { display: none; } }
-
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: none; cursor: pointer; font-weight: 600; font-size: 16px; border-radius: 12px; padding: 13px 22px; text-decoration: none; transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
-.btn-primary { background: #5B8CFF; color: #071021; }
-.btn-primary:hover { background: #7AA7FF; }
-.btn-primary:disabled { background: #2A3A5C; color: #8FA0B8; cursor: not-allowed; }
-.btn-secondary { background: transparent; color: #DCE6F5; border: 1px solid #33456B; }
-.btn-secondary:hover { border-color: #5B8CFF; color: #fff; }
-.btn-merge { background: #4ADE80; color: #07230F; }
-.btn-merge:hover { background: #6EE7A0; }
-.btn-sm { padding: 8px 14px; font-size: 14px; border-radius: 10px; }
-
-.hero { padding: 72px 0 60px; border-bottom: 1px solid #16223C; background: radial-gradient(900px 420px at 75% -12%, rgba(91, 140, 255, 0.16), transparent 60%), radial-gradient(700px 320px at 8% 4%, rgba(74, 222, 128, 0.06), transparent 60%); }
-.eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: #9FB6E8; background: rgba(91, 140, 255, 0.12); border: 1px solid rgba(91, 140, 255, 0.35); padding: 6px 12px; border-radius: 999px; letter-spacing: 0.3px; }
-.hero h1 { font-size: clamp(42px, 7vw, 64px); letter-spacing: -1.5px; margin: 22px 0 14px; color: #F4F8FD; }
-.lead { font-size: clamp(17px, 2.4vw, 21px); color: #C9D6E8; max-width: 46rem; margin-bottom: 30px; }
-.lead strong { color: #fff; }
-.hero-cta { display: flex; gap: 14px; flex-wrap: wrap; }
-.stats { display: flex; gap: 16px; flex-wrap: wrap; list-style: none; padding: 0; margin: 44px 0 0; }
-.stats li { flex: 1 1 220px; background: #101A2E; border: 1px solid #1D2A44; border-radius: 14px; padding: 16px 18px; }
-.stats strong { display: block; font-size: 24px; color: #fff; margin-bottom: 4px; }
-.stats span { font-size: 14.5px; color: #A9B7C9; }
-
-.section { padding: 64px 0; }
-.section h2 { font-size: clamp(24px, 3.4vw, 32px); letter-spacing: -0.5px; }
-.section-sub { color: #A9B7C9; font-size: 16.5px; max-width: 46rem; margin: 10px 0 32px; }
-.sec-head { display: flex; align-items: center; gap: 10px; }
-.sec-ic { color: #5B8CFF; display: inline-flex; }
-
-.pr-chips { display: flex; gap: 10px; flex-wrap: wrap; }
-.chip { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px; background: #101A2E; color: #C6D2E2; border: 1px solid #1D2A44; cursor: pointer; font-size: 14px; font-weight: 500; }
-.chip:hover { border-color: #3A4E78; color: #fff; }
-.chip-on { background: rgba(91, 140, 255, 0.16); border-color: #5B8CFF; color: #fff; }
-
-.demo-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 18px; }
-@media (max-width: 920px) { .demo-grid { grid-template-columns: minmax(0, 1fr); } }
-.card { background: #101A2E; border: 1px solid #1D2A44; border-radius: 16px; padding: 20px; }
-
-.pr-title { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; font-size: 16px; color: #fff; line-height: 1.4; }
-.pr-title svg { flex: none; margin-top: 2px; color: #5B8CFF; }
-.pr-meta { color: #A9B7C9; font-size: 13.5px; margin: 8px 0 16px; }
-.pr-meta b { color: #DCE6F5; font-weight: 600; }
-.file-head { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; background: #0C1526; border: 1px solid #1D2A44; border-bottom: none; border-radius: 10px 10px 0 0; padding: 8px 12px; color: #9FB6E8; }
-.diff { margin: 0; background: #0C1526; border: 1px solid #1D2A44; border-radius: 0 0 10px 10px; padding: 10px 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; font-size: 13px; line-height: 1.65; overflow-x: auto; }
-.dl { display: flex; padding: 0 12px; white-space: pre-wrap; word-break: break-word; }
-.dl-sign { flex: none; width: 18px; user-select: none; }
-.dl-ctx { color: #8FA0B8; }
-.dl-add { background: rgba(74, 222, 128, 0.1); color: #C9F2D7; }
-.dl-add .dl-sign { color: #4ADE80; }
-.dl-del { background: rgba(248, 113, 113, 0.1); color: #F3C9C9; }
-.dl-del .dl-sign { color: #F87171; }
-
-.lr { margin-top: 18px; }
-.lr-head { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; color: #A9B7C9; margin-bottom: 7px; flex-wrap: wrap; }
-.lr-head b { color: #E7EEF7; font-variant-numeric: tabular-nums; }
-.lr-head b.lr-over { color: #F87171; }
-.lr-bar { height: 8px; border-radius: 999px; background: #1D2A44; overflow: hidden; }
-.lr-bar > div { height: 100%; border-radius: 999px; }
-.lr-note { font-size: 14px; color: #F3A5A5; margin-top: 8px; }
-
-.run-head { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 16.5px; color: #fff; }
-.run-head svg { color: #5B8CFF; }
-.run-sub { font-size: 13.5px; color: #7E90AC; margin: 4px 0 16px; }
-.score-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
-.score { flex: 1 1 150px; background: #0C1526; border: 1px solid #1D2A44; border-radius: 12px; padding: 12px 16px; }
-.score .lbl { font-size: 13px; color: #A9B7C9; }
-.score .val { font-size: 30px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; line-height: 1.25; }
-.score .sub { font-size: 13px; }
-.delta-ok { color: #4ADE80; }
-.delta-bad { color: #F87171; }
-.delta-tie { color: #FBBF24; }
-.running-lbl { font-size: 24px; color: #9FB6E8; }
-
-.task-cols { display: grid; grid-template-columns: minmax(0, 1fr) 26px 26px; gap: 8px; font-size: 11.5px; color: #7E90AC; padding: 0 12px 6px; text-transform: uppercase; letter-spacing: 0.6px; }
-.tasks { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.task { display: grid; grid-template-columns: minmax(0, 1fr) 26px 26px; gap: 8px; align-items: center; background: #0C1526; border: 1px solid #16223C; border-radius: 10px; padding: 8px 12px; }
-.task-name { font-size: 15px; color: #DCE6F5; line-height: 1.35; }
-.task-ver { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: #7E90AC; margin-top: 2px; }
-.st { display: inline-flex; width: 22px; height: 22px; border-radius: 6px; align-items: center; justify-content: center; }
-.st-ok { color: #4ADE80; background: rgba(74, 222, 128, 0.12); }
-.st-bad { color: #F87171; background: rgba(248, 113, 113, 0.12); }
-.st-pend { background: #16223C; }
-.pend-dot { width: 6px; height: 6px; border-radius: 50%; background: #5E708C; }
-
-.verdict { display: flex; gap: 10px; align-items: flex-start; border-radius: 12px; padding: 12px 14px; font-size: 15px; border: 1px solid; line-height: 1.5; }
-.verdict svg { flex: none; margin-top: 2px; }
-.verdict strong { color: #fff; }
-.verdict-ok { background: rgba(74, 222, 128, 0.1); border-color: rgba(74, 222, 128, 0.4); color: #B9F0CE; }
-.verdict-ok svg { color: #4ADE80; }
-.verdict-bad { background: rgba(248, 113, 113, 0.1); border-color: rgba(248, 113, 113, 0.4); color: #F3C9C9; }
-.verdict-bad svg { color: #F87171; }
-.verdict-wait { background: #0C1526; border-color: #1D2A44; color: #A9B7C9; }
-.verdict-wait strong { color: #DCE6F5; }
-.run-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
-.spin { width: 15px; height: 15px; border-radius: 50%; border: 2px solid #33456B; border-top-color: #5B8CFF; animation: rot 0.8s linear infinite; flex: none; }
-@keyframes rot { to { transform: rotate(360deg); } }
-
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-.step-num { font-family: ui-monospace, Menlo, Consolas, monospace; color: #33456B; font-size: 13px; }
-.step-icon { display: inline-flex; color: #5B8CFF; margin: 10px 0 0; }
-.step h3 { font-size: 17px; margin: 10px 0 8px; }
-.step p { font-size: 15px; color: #B7C4D8; }
-
-.chart-card { background: #101A2E; border: 1px solid #1D2A44; border-radius: 16px; padding: 20px; margin: 0; }
-.legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 14px; font-size: 14.5px; color: #C6D2E2; }
-.lg { display: inline-flex; align-items: center; gap: 8px; }
-.lg-line { width: 22px; border-top: 3px solid; border-radius: 2px; }
-.lg-gate { border-color: #4ADE80; }
-.lg-drift { border-color: #F87171; border-top-style: dashed; }
-.chart-cap { font-size: 14.5px; color: #A9B7C9; margin-top: 10px; }
-
-.buffer-list { display: grid; gap: 10px; }
-.buf { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; background: #101A2E; border: 1px solid #1D2A44; border-radius: 14px; padding: 14px 16px; }
-.buf-main { flex: 1 1 260px; }
-.buf-title { font-weight: 600; color: #fff; font-size: 15.5px; }
-.buf-file { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; color: #7E90AC; margin-top: 2px; }
-.buf-detail { font-size: 15px; color: #A9B7C9; margin-top: 6px; }
-.tag { font-size: 12.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
-.tag-regression { color: #F3A5A5; background: rgba(248, 113, 113, 0.12); border: 1px solid rgba(248, 113, 113, 0.35); }
-.tag-tie { color: #FBD48A; background: rgba(251, 191, 36, 0.1); border: 1px solid rgba(251, 191, 36, 0.3); }
-.tag-budget { color: #A9BFF6; background: rgba(91, 140, 255, 0.12); border: 1px solid rgba(91, 140, 255, 0.35); }
-.buf-when { font-size: 13px; color: #7E90AC; white-space: nowrap; }
-
-.cta-band { border-top: 1px solid #16223C; background: radial-gradient(600px 280px at 50% 0%, rgba(91, 140, 255, 0.14), transparent 60%); padding: 76px 0; text-align: center; }
-.cta-band h2 { font-size: clamp(26px, 4vw, 34px); letter-spacing: -0.5px; }
-.cta-sub { color: #A9B7C9; font-size: 16.5px; max-width: 40rem; margin: 12px auto 28px; }
-
-footer { border-top: 1px solid #16223C; padding: 26px 0; color: #7E90AC; font-size: 14px; }
-.foot-inner { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-
-@media (max-width: 520px) {
-  .wrap { padding: 0 16px; }
-  .card { padding: 16px; }
-  .section { padding: 52px 0; }
-}
+const css = `
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#0A0F1C;color:#E8EEF6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Inter,'Helvetica Neue',Arial,sans-serif;font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+.mono{font-family:ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace}
+.muted{color:#9DAEC4}
+.small{font-size:13.5px}
+p{margin:0 0 12px}
+h1,h2,h3{font-weight:700}
+h2{font-size:clamp(26px,3.6vw,36px);letter-spacing:-.8px;margin:0 0 10px;line-height:1.15}
+h3{margin:0 0 8px;font-size:17px;letter-spacing:-.2px}
+section{scroll-margin-top:76px}
+a{color:#9DB8FF}
+.hdr{position:sticky;top:0;z-index:30;background:rgba(10,15,28,.9);backdrop-filter:blur(10px);border-bottom:1px solid #1B2540}
+.hdr-in{display:flex;align-items:center;gap:12px;padding:10px 0;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand-name{font-size:17px;font-weight:700;letter-spacing:-.2px;line-height:1.15}
+.brand-tag{font-size:12.5px;color:#9DAEC4;line-height:1.25}
+.nav{margin-left:auto;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.nav a{color:#C6D3E6;text-decoration:none;font-size:14.5px;padding:7px 11px;border-radius:8px}
+.nav a:hover{background:#141D33;color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;border-radius:10px;padding:12px 20px;font-size:15.5px;font-weight:600;cursor:pointer;font-family:inherit;text-decoration:none;line-height:1.2}
+.btn-primary{background:linear-gradient(135deg,#9DB8FF,#6E8EF7);color:#0A0F1C}
+.btn-primary:hover{filter:brightness(1.07)}
+.btn-ghost{background:transparent;color:#E8EEF6;border-color:#2A3A5E}
+.btn-ghost:hover{border-color:#41547F;background:#121B30}
+.btn-pass{background:#123B2C;border:1px solid #2C6E52;color:#7CE8B5}
+.btn-pass:hover{background:#164A36}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-sm{padding:8px 14px;font-size:14px;border-radius:9px}
+.hero{padding:64px 0 52px;background:radial-gradient(1100px 520px at 72% -12%,rgba(110,142,247,.16),transparent 60%)}
+.hero-grid{display:grid;grid-template-columns:1.12fr .88fr;gap:44px;align-items:center}
+@media(max-width:920px){.hero-grid{grid-template-columns:1fr;gap:30px}}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#9DB8FF;border:1px solid #2A3A5E;border-radius:999px;padding:6px 12px}
+h1{font-size:clamp(42px,6.5vw,62px);margin:18px 0 12px;letter-spacing:-1.8px;line-height:1.02}
+.lede{font-size:19px;line-height:1.5;margin:0 0 12px;max-width:32em}
+.lede-sub{font-size:15.5px;margin:0 0 26px;max-width:36em}
+.cta-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.card{background:#101828;border:1px solid #1E2A44;border-radius:16px;padding:18px}
+.hc-head{display:flex;align-items:center;gap:8px;font-size:14px;color:#C6D3E6;margin-bottom:12px}
+.hc-file{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#0C1424;border:1px solid #1E2A44;border-radius:10px;padding:9px 12px;margin-bottom:12px;font-size:13.5px}
+.hc-check{border-left:3px solid #3DDC97;background:rgba(61,220,151,.07);border-radius:0 10px 10px 0;padding:10px 12px;margin-bottom:10px}
+.hc-check-top{display:flex;align-items:center;gap:8px;font-size:14.5px;font-weight:600}
+.hc-check-top .chip{margin-left:auto}
+.hc-check-sub{font-size:13px;color:#9DAEC4;margin-top:4px}
+.hc-note{font-size:14px;color:#9DAEC4;margin-bottom:10px}
+.hc-foot{font-size:12.5px;color:#8FA3BD;border-top:1px dashed #1E2A44;padding-top:10px}
+.stats{display:flex;gap:12px;flex-wrap:wrap;margin-top:36px}
+.stat{flex:1 1 180px;background:#0D1526;border:1px solid #1E2A44;border-radius:12px;padding:14px 16px}
+.stat b{display:block;font-size:24px;letter-spacing:-.5px;margin-bottom:2px}
+.stat span{font-size:13.5px;color:#9DAEC4}
+.section{padding:64px 0;border-top:1px solid #16203A}
+.sec-kicker{font-size:13px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#9DB8FF;margin:0 0 10px}
+.sec-sub{font-size:16.5px;color:#B9C7DB;max-width:50em;margin:0 0 28px}
+.tabs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.tab{display:inline-flex;align-items:center;gap:8px;background:#0D1526;border:1px solid #1E2A44;color:#C6D3E6;border-radius:10px;padding:9px 14px;font-size:14.5px;cursor:pointer;font-family:inherit}
+.tab:hover{border-color:#33456B}
+.tab-on{background:#152342;border-color:#3D5BA0;color:#fff}
+.tab-id{color:#9DB8FF;font-size:13px}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2.5px 9px;font-size:12px;font-weight:600;letter-spacing:.02em;white-space:nowrap}
+.chip-pass{background:rgba(61,220,151,.14);color:#6FE8B0}
+.chip-fail{background:rgba(255,122,122,.14);color:#FF9B9B}
+.chip-warn{background:rgba(255,194,102,.13);color:#FFCE85}
+.chip-agent{background:rgba(157,184,255,.13);color:#B7CBFF}
+.pr-head{margin-bottom:18px}
+.pr-title-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pr-title{margin:0;font-size:19px;letter-spacing:-.3px;line-height:1.3}
+.pr-meta{margin-top:8px;font-size:13px;color:#8FA3BD}
+.pr-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+@media(max-width:960px){.pr-grid{grid-template-columns:1fr}}
+.diff-card{padding:0;overflow:hidden}
+.diff-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 14px;border-bottom:1px solid #1E2A44;font-size:13.5px;color:#C6D3E6;background:#0C1424}
+.diff{padding:10px 0;font-size:13px;line-height:1.65;font-family:ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,monospace}
+.dl{display:flex;gap:2px;padding:1.5px 12px;white-space:pre-wrap;word-break:break-word}
+.dl-sign{width:15px;flex:none;color:#8FA3BD}
+.dl-add{background:rgba(61,220,151,.09)}
+.dl-add .dl-sign{color:#6FE8B0}
+.dl-del{background:rgba(255,122,122,.09)}
+.dl-del .dl-sign{color:#FF9B9B}
+.budget{margin-top:18px}
+.budget-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:14.5px;font-weight:600;margin-bottom:8px}
+.meter{height:8px;border-radius:99px;background:#0C1424;border:1px solid #1E2A44;overflow:hidden}
+.meter-fill{height:100%;border-radius:99px}
+.budget-note{margin:9px 0 0;font-size:14px;color:#9DAEC4}
+.run-card{padding:0;overflow:hidden}
+.run-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid #1E2A44;background:#0C1424;flex-wrap:wrap}
+.run-title{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
+.run-sub{font-size:12.5px;color:#8FA3BD;margin-top:2px}
+.tasks{max-height:436px;overflow-y:auto;padding:6px 0}
+.task{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 16px;border-bottom:1px solid #16203A}
+.task:last-child{border-bottom:none}
+.task-live{background:#152342}
+.task-main{min-width:0;flex:1}
+.task-name{font-size:15px;font-weight:600;line-height:1.3}
+.task-ver{font-size:12px;color:#8FA3BD;margin-top:2px;word-break:break-word}
+.task-res{display:flex;gap:6px;flex:none}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:66px;border-radius:7px;padding:3.5px 8px;font-size:12.5px;font-weight:700}
+.pill-pass{background:rgba(61,220,151,.13);color:#6FE8B0}
+.pill-fail{background:rgba(255,122,122,.13);color:#FF9B9B}
+.pill-wait{background:#0C1424;border:1px dashed #2A3A5E;color:#8FA3BD}
+.pill-live{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.4}}
+.tasks-empty{padding:20px 16px;font-size:15px;color:#9DAEC4}
+.verdict{display:flex;gap:12px;align-items:flex-start;border-radius:14px;padding:15px 16px;margin-top:18px;border:1px solid}
+.verdict .ic{flex:none;margin-top:2px;display:inline-flex}
+.v-pass{border-color:rgba(61,220,151,.45);background:rgba(61,220,151,.07)}
+.v-pass .ic{color:#6FE8B0}
+.v-fail{border-color:rgba(255,122,122,.45);background:rgba(255,122,122,.07)}
+.v-fail .ic{color:#FF9B9B}
+.v-warn{border-color:rgba(255,194,102,.45);background:rgba(255,194,102,.06)}
+.v-warn .ic{color:#FFCE85}
+.v-merged{border-color:#3D5BA0;background:#152342}
+.v-merged .ic{color:#9DB8FF}
+.verdict strong{font-size:15.5px;line-height:1.35}
+.v-score{font-size:14px;margin-top:5px;color:#DCE6F5}
+.verdict .small{margin-top:4px}
+.merge-row{margin-top:14px}
+.buffer{margin-top:18px}
+.buf-head{display:flex;gap:12px;align-items:flex-start;margin-bottom:14px}
+.buf-head p{margin:0;font-size:15px;color:#9DAEC4;max-width:46em}
+.buf-row{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:10px 12px;border:1px solid #1B2540;border-radius:10px;margin-bottom:8px;background:#0D1526}
+.buf-pr{color:#9DB8FF;font-size:13px;flex:none}
+.buf-title{font-size:15px;font-weight:600;flex:1 1 240px}
+.buf-detail{font-size:12.5px;color:#8FA3BD}
+.buf-meta{font-size:12.5px;color:#8FA3BD;margin-left:auto}
+.buf-new{border-color:rgba(255,155,155,.55)}
+@keyframes bufflash{0%{background:rgba(255,122,122,.16)}100%{background:#0D1526}}
+.buf-new{animation:bufflash 1.8s ease}
+.how-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.how-card p{margin:0;font-size:15px;color:#B9C7DB}
+.how-ic{width:38px;height:38px;border-radius:10px;background:#152342;border:1px solid #2A3A5E;display:inline-flex;align-items:center;justify-content:center;color:#9DB8FF;flex:none}
+.hist-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:18px;align-items:start}
+@media(max-width:940px){.hist-grid{grid-template-columns:1fr}}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13.5px;color:#C6D3E6;margin-bottom:10px}
+.sw{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.hist-points{list-style:none;margin:12px 0 0;padding:0}
+.hist-points li{display:flex;gap:10px;font-size:15px;color:#B9C7DB;margin-bottom:12px;align-items:flex-start;line-height:1.5}
+.hist-points b{color:#E8EEF6}
+.hist-points .ic{flex:none;margin-top:3px;display:inline-flex}
+.cta-box{background:linear-gradient(135deg,#152342,#0D1526);border:1px solid #2A3A5E;border-radius:20px;padding:44px 30px;text-align:center}
+.cta-box .sec-kicker{text-align:center}
+.cta-box .sec-sub{margin:0 auto 26px}
+.cta-note{font-size:13.5px;color:#8FA3BD;margin:14px 0 0}
+footer{border-top:1px solid #16203A;padding:26px 0}
+.foot-in{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;font-size:13.5px;color:#8FA3BD}
 `;
-
-function InstallButton({ big = true }: { big?: boolean }) {
-  const [done, setDone] = useState(false);
-  return (
-    <button
-      type='button'
-      className={big ? 'btn btn-primary' : 'btn btn-primary btn-sm'}
-      data-cta='install'
-      onClick={() => setDone(true)}
-    >
-      {done ? (
-        <>Requested — approve on GitHub <IconCheck size={16} /></>
-      ) : (
-        <>Install SkillGate <IconArrowRight size={16} /></>
-      )}
-    </button>
-  );
-}
-
-function Header() {
-  return (
-    <header className='site-head'>
-      <div className='wrap head-inner'>
-        <div className='brand'>
-          <Logo size={30} />
-          <div>
-            <div className='brand-name'>SkillGate</div>
-            <div className='brand-tag'>Regression-blocking CI for agent skills</div>
-          </div>
-        </div>
-        <nav className='head-nav' aria-label='Sections'>
-          <a href='#demo'>Gate demo</a>
-          <a href='#how'>How it works</a>
-          <a href='#history'>History</a>
-          <a href='#buffer'>Buffer</a>
-        </nav>
-        <InstallButton big={false} />
-      </div>
-    </header>
-  );
-}
-
-function Hero() {
-  return (
-    <section className='hero'>
-      <div className='wrap'>
-        <span className='eyebrow'>
-          <IconShield size={14} /> GitHub App · AGENTS.md · CLAUDE.md · SKILL.md · .cursor/rules
-        </span>
-        <h1>SkillGate</h1>
-        <p className='lead'>
-          No edit to your agent's skill files merges unless it <strong>strictly improves</strong> the
-          agent's score on a held-out set of your repo's own recurring tasks — silent skill
-          regressions become blocking CI failures.
-        </p>
-        <div className='hero-cta'>
-          <InstallButton />
-          <a className='btn btn-secondary' href='#demo'>See the gate run</a>
-        </div>
-        <ul className='stats'>
-          <li>
-            <strong>52 / 52</strong>
-            <span>model × benchmark × harness cells where accept-only-if-better beat or tied every competitor</span>
-          </li>
-          <li>
-            <strong>87 tasks</strong>
-            <span>deterministic-verifier harness design for scoring skill edits against real work</span>
-          </li>
-          <li>
-            <strong>0</strong>
-            <span>silent skill regressions merged once the gate is on</span>
-          </li>
-        </ul>
-      </div>
-    </section>
-  );
-}
-
-function HowItWorks() {
-  const steps = [
-    {
-      icon: <IconFlask size={20} />,
-      title: 'Choose the held-out set',
-      body: 'Point SkillGate at tasks your repo already recurs on — triage a flaky test, cut a release, migrate an API. Deterministic verifiers (exit codes, exact matches, schemas) score outcomes, not vibes.',
-    },
-    {
-      icon: <IconGauge size={20} />,
-      title: 'Every skill PR gets scored',
-      body: 'The edited skill runs the full held-out set in CI, exactly like a model eval. Edits stay bounded add/delete/replace diffs — the same shape as the PR itself.',
-    },
-    {
-      icon: <IconLock size={20} />,
-      title: 'Gate, budget, buffer',
-      body: 'Merge only on strict improvement. A per-PR textual learning-rate budget caps how large an edit can be. Rejected edits land in a reviewable buffer.',
-    },
-  ];
-  return (
-    <section id='how' className='section'>
-      <div className='wrap'>
-        <h2>How the gate works</h2>
-        <p className='section-sub'>
-          Score a skill edit the way you score a training run: on held-out tasks, under deterministic
-          verifiers, with an acceptance rule that only lets improvements through.
-        </p>
-        <div className='cards'>
-          {steps.map((s, i) => (
-            <article className='card step' key={s.title}>
-              <span className='step-num'>{String(i + 1).padStart(2, '0')}</span>
-              <span className='step-icon'>{s.icon}</span>
-              <h3>{s.title}</h3>
-              <p>{s.body}</p>
-            </article>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function HistorySection() {
-  return (
-    <section id='history' className='section'>
-      <div className='wrap'>
-        <h2>Skill history becomes a monotone curve</h2>
-        <p className='section-sub'>
-          The same repository and the same stream of skill edits, with and without an acceptance
-          rule. Unregulated self-revision drifts; accept-only-if-strictly-better compounds.
-        </p>
-        <HistoryChart />
-      </div>
-    </section>
-  );
-}
-
-function BufferSection() {
-  return (
-    <section id='buffer' className='section' style={{ paddingTop: 0 }}>
-      <div className='wrap'>
-        <div className='sec-head'>
-          <span className='sec-ic'><IconLayers size={20} /></span>
-          <h2>The rejected-edit buffer</h2>
-        </div>
-        <p className='section-sub'>
-          Nothing that was tried is lost. Blocked edits are kept with their scores, so reviewers can
-          see what failed — and future optimization runs start from the full history instead of
-          repeating it.
-        </p>
-        <div className='buffer-list'>
-          {BUFFER.map((b) => (
-            <div className='buf' key={b.pr}>
-              <div className='buf-main'>
-                <div className='buf-title'>#{b.pr} · {b.title}</div>
-                <div className='buf-file'>{b.file}</div>
-                <div className='buf-detail'>{b.detail}</div>
-              </div>
-              <span className={'tag tag-' + b.outcome}>{OUTCOME_LABEL[b.outcome]}</span>
-              <span className='buf-when'>{b.when}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function CtaBand() {
-  return (
-    <section id='cta' className='cta-band'>
-      <div className='wrap'>
-        <h2>Stop drift. Start compounding.</h2>
-        <p className='cta-sub'>
-          Install SkillGate on the repos that hold your agent's skills, and turn a drifting skill
-          file into a monotone improvement curve.
-        </p>
-        <div className='hero-cta' style={{ justifyContent: 'center' }}>
-          <InstallButton />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Footer() {
-  return (
-    <footer>
-      <div className='wrap foot-inner'>
-        <span>SkillGate — regression-blocking CI for agent skill edits.</span>
-        <span>Prototype demo with mock data · deterministic verifiers · held-out validation · monotone history</span>
-      </div>
-    </footer>
-  );
-}
 
 export default function App() {
   return (
     <>
-      <style>{CSS}</style>
-      <Header />
-      <Hero />
+      <style>{css}</style>
+      <header className='hdr'>
+        <div className='wrap hdr-in'>
+          <div className='brand'>
+            <LogoMark size={30} />
+            <div>
+              <div className='brand-name'>SkillGate</div>
+              <div className='brand-tag'>Regression-blocking CI for agent skills</div>
+            </div>
+          </div>
+          <nav className='nav' aria-label='Primary'>
+            <a href='#demo'>Gate demo</a>
+            <a href='#history'>History</a>
+            <a href='#how'>How it works</a>
+            <a className='btn btn-primary btn-sm' href='#install' data-cta='install-header'>Install</a>
+          </nav>
+        </div>
+      </header>
       <main>
-        <PrPanel />
-        <HowItWorks />
-        <HistorySection />
-        <BufferSection />
-        <CtaBand />
+        <section className='hero'>
+          <div className='wrap hero-grid'>
+            <div>
+              <span className='eyebrow'><IconShield size={13} /> GitHub App · CI for agent skill files</span>
+              <h1>SkillGate</h1>
+              <p className='lede'>Every edit to your agent skill files must strictly improve a held-out validation score — or the merge is blocked.</p>
+              <p className='lede-sub muted'>SkillGate watches AGENTS.md, CLAUDE.md, SKILL.md packages and .cursor/rules, runs each proposed edit on a held-out set of your repo's own recurring tasks under deterministic verifiers, and gates the merge on strict improvement.</p>
+              <div className='cta-row'>
+                <a className='btn btn-primary' href='#install' data-cta='install-hero'><IconArrow size={16} /> Install SkillGate</a>
+                <a className='btn btn-ghost' href='#demo'>See the gate run</a>
+              </div>
+              <div className='stats'>
+                <div className='stat'><b>0</b><span>silent skill regressions reach main</span></div>
+                <div className='stat'><b>12</b><span>held-out tasks scored per edit, deterministically</span></div>
+                <div className='stat'><b>600</b><span>token cap per edit — the textual learning rate</span></div>
+              </div>
+            </div>
+            <div className='card'>
+              <div className='hc-head'><IconBranch size={15} /> PR #482 · acme/payments</div>
+              <div className='hc-file'><span className='mono'>AGENTS.md</span><span className='chip chip-agent'>agent edit · 214 tokens</span></div>
+              <div className='hc-check'>
+                <div className='hc-check-top'><IconShield size={15} /> SkillGate · held-out validation <span className='chip chip-pass'>pass</span></div>
+                <div className='hc-check-sub mono'>11/12 tasks · 91.7% (+25.0 pts vs main)</div>
+              </div>
+              <div className='hc-note'>Required check — the merge stays blocked unless the held-out score strictly improves.</div>
+              <div className='hc-foot mono'>verifiers: pytest exit codes · contract tests · rerun ×3 green · trace dumps</div>
+            </div>
+          </div>
+        </section>
+
+        <section id='demo' className='section'>
+          <div className='wrap'>
+            <p className='sec-kicker'>Interactive prototype</p>
+            <h2>The gate, live on three pull requests</h2>
+            <p className='sec-sub'>Same repo, same twelve held-out tasks, same deterministic verifiers on every run. Pick a PR, run the validation set, and see the merge decision the check would post.</p>
+            <GateDemo />
+          </div>
+        </section>
+
+        <section id='history' className='section'>
+          <div className='wrap'>
+            <p className='sec-kicker'>Why the gate matters</p>
+            <h2>Skill history becomes an improvement curve</h2>
+            <p className='sec-sub'>Held-out score of the same repo's AGENTS.md across eight merges. With SkillGate, rejected edits plateau instead of landing — the curve never goes down.</p>
+            <div className='hist-grid'>
+              <div className='card'>
+                <div className='legend'>
+                  <span><span className='sw' style={{ background: '#3DDC97' }}></span>with SkillGate (monotone)</span>
+                  <span><span className='sw' style={{ background: '#FF7A7A' }}></span>unprotected self-revision (drift)</span>
+                </div>
+                <HistoryChart />
+              </div>
+              <div className='card'>
+                <h3>What the gate changes</h3>
+                <ul className='hist-points'>
+                  <li><span className='ic' style={{ color: '#6FE8B0' }}><IconCheck size={16} /></span><span><b>Rejects plateau, never merge.</b> The two flat steps are edits that failed held-out validation and were parked in the buffer instead.</span></li>
+                  <li><span className='ic' style={{ color: '#FF9B9B' }}><IconX size={16} /></span><span><b>Drift is silent today.</b> The same repo without a gate ends eight merges later, 16.7 points below where it started.</span></li>
+                  <li><span className='ic' style={{ color: '#9DB8FF' }}><IconShield size={16} /></span><span><b>Monotone by construction.</b> Accept-only-if-better on a held-out score is the rule that separated reliable skill evolution from degradation across all 52 evaluation cells in the SkillOpt paper.</span></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id='how' className='section'>
+          <div className='wrap'>
+            <p className='sec-kicker'>How it works</p>
+            <h2>A merge gate for the files your agents read</h2>
+            <p className='sec-sub'>Skills are versioned, lifecycle-managed artifacts — SkillGate gives them the regression protection code already has.</p>
+            <div className='how-grid'>
+              <div className='card how-card'>
+                <span className='how-ic'><IconBranch size={18} /></span>
+                <h3>Installs where skills live</h3>
+                <p>A GitHub App watches the surfaces agents actually read — AGENTS.md, CLAUDE.md, SKILL.md packages and .cursor/rules — on every pull request, human- or agent-authored.</p>
+              </div>
+              <div className='card how-card'>
+                <span className='how-ic'><IconFlask size={18} /></span>
+                <h3>Scores edits like a training run</h3>
+                <p>The proposed skill runs a held-out set of your repo's recurring tasks under deterministic verifiers: exit codes, contract tests, rerun ×3 green, trace dumps. Same tasks, same seed, every time.</p>
+              </div>
+              <div className='card how-card'>
+                <span className='how-ic'><IconShield size={18} /></span>
+                <h3>Blocks anything that isn't better</h3>
+                <p>Merge only on strict held-out improvement, cap edit size with a textual learning-rate budget, and keep every reject in a reviewable buffer for the next optimization run.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id='install' className='section'>
+          <div className='wrap'>
+            <div className='cta-box'>
+              <p className='sec-kicker'>Ship skills like code</p>
+              <h2>Make skill regressions blocking.</h2>
+              <p className='sec-sub'>Turn your skill files' history from a drift curve into a monotone improvement curve — with the accept-only-if-better rule that beat self-revision in all 52 evaluation cells.</p>
+              <button type='button' className='btn btn-primary' data-cta='install-footer'><IconArrow size={16} /> Install the GitHub App</button>
+              <p className='cta-note'>Interactive prototype — no real install. Free for private repos in the beta.</p>
+            </div>
+          </div>
+        </section>
       </main>
-      <Footer />
+      <footer>
+        <div className='wrap foot-in'>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <LogoMark size={22} /><span style={{ fontWeight: 600, color: '#E8EEF6' }}>SkillGate</span>
+          </span>
+          <span>Interactive prototype · PRs, tasks and scores are illustrative mock data · no live CI calls</span>
+        </div>
+      </footer>
     </>
   );
 }
