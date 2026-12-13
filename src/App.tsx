@@ -1,840 +1,654 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
-/* --------------------------------- icons --------------------------------- */
+/* ---------------- design tokens ---------------- */
+const C = {
+  bg: '#0a0e16',
+  surface: '#101623',
+  surface2: '#151d2c',
+  line: '#233049',
+  lineSoft: '#1a2436',
+  text: '#e9eef7',
+  muted: '#a9b4c9',
+  faint: '#8b97ad',
+  violet: '#6a58e8',
+  violetHi: '#8f7cff',
+  violetSoft: 'rgba(106,88,232,0.16)',
+  pass: '#3ecf7a',
+  passSoft: 'rgba(62,207,122,0.12)',
+  fail: '#ff6b7a',
+  failSoft: 'rgba(255,107,122,0.12)',
+  amber: '#f0b357',
+  amberSoft: 'rgba(240,179,87,0.13)'
+};
+const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+const wrapStyle: React.CSSProperties = { maxWidth: 1120, margin: '0 auto', padding: '0 20px' };
+const cardStyle: React.CSSProperties = { background: C.surface, border: '1px solid ' + C.line, borderRadius: 14 };
+const h2s: React.CSSProperties = { fontSize: 'clamp(26px, 3.4vw, 34px)', fontWeight: 700, letterSpacing: '-0.01em', margin: 0 };
+const subs: React.CSSProperties = { fontSize: 16.5, color: C.muted, lineHeight: 1.55, maxWidth: 680, margin: '10px 0 0' };
 
-type IconName =
-  | 'shield' | 'check' | 'x' | 'play' | 'lock' | 'clock'
-  | 'chart' | 'plug' | 'arrow' | 'arrowUp' | 'arrowDown' | 'branch';
+const CSS = `
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:${C.bg};color:${C.text};font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+::selection{background:rgba(143,124,255,.35)}
+button{font:inherit;cursor:pointer}
+button:disabled{cursor:default}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid ${C.violetHi};outline-offset:2px}
+.mono{font-family:${MONO}}
+.navlink{padding:7px 11px;font-size:14px;color:${C.muted};border-radius:8px}
+.navlink:hover{color:${C.text};background:${C.surface2}}
+.btnP{display:inline-flex;align-items:center;gap:9px;background:${C.violet};color:#fff;border:1px solid transparent;border-radius:10px;padding:13px 22px;font-size:16px;font-weight:650;transition:background .15s}
+.btnP:hover{background:#7a68f2}
+.btnS{display:inline-flex;align-items:center;gap:9px;background:${C.surface2};color:${C.text};border:1px solid ${C.line};border-radius:10px;padding:13px 22px;font-size:16px;font-weight:600;transition:border-color .15s}
+.btnS:hover{border-color:${C.violetHi}}
+.taskgrid{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,160px) 76px 76px;gap:10px;align-items:center}
+@media(max-width:660px){.taskgrid{grid-template-columns:22px minmax(0,1fr) 64px 64px}.hide-sm{display:none}}
+@keyframes sgPulse{0%,100%{opacity:.3}50%{opacity:1}}
+.sg-run{animation:sgPulse 1s ease-in-out infinite}
+@keyframes sgFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.sg-fade{animation:sgFade .35s ease both}
+`;
 
-function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
-  let body: React.ReactNode = null;
-  if (name === 'shield') {
-    body = (<><path d='M8 1.4 13.4 3v4.4c0 4-2.6 6.6-5.4 7.5C5.2 14 2.6 11.4 2.6 7.4V3z' /><path d='M5.8 8.1l1.6 1.6 3-3.4' /></>);
-  } else if (name === 'check') {
-    body = <path d='M3.2 8.6l3 3L12.8 4.4' />;
-  } else if (name === 'x') {
-    body = <path d='M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6' />;
-  } else if (name === 'play') {
-    body = <path d='M5.4 3.2v9.6L13 8z' fill='currentColor' stroke='none' />;
-  } else if (name === 'lock') {
-    body = (<><rect x='3.2' y='7' width='9.6' height='6.3' rx='1.5' /><path d='M5.4 7V5.2a2.6 2.6 0 0 1 5.2 0V7' /></>);
-  } else if (name === 'clock') {
-    body = (<><circle cx='8' cy='8' r='6.1' /><path d='M8 4.6V8l2.4 1.6' /></>);
-  } else if (name === 'chart') {
-    body = <path d='M2.2 12.8l3.6-4.4 2.9 2.4 5.1-6.4' />;
-  } else if (name === 'plug') {
-    body = (<><path d='M6 2v4M10 2v4M4.2 6h7.6v1.9a3.8 3.8 0 0 1-7.6 0zM8 11.7v2.3' /></>);
-  } else if (name === 'arrow') {
-    body = <path d='M2.8 8h9.4M8.6 4.4 12.2 8l-3.6 3.6' />;
-  } else if (name === 'arrowUp') {
-    body = <path d='M8 13V3.2M4.4 6.8 8 3.2l3.6 3.6' />;
-  } else if (name === 'arrowDown') {
-    body = <path d='M8 2.8v9.4M4.6 8.6 8 12.2l3.4-3.6' />;
-  } else if (name === 'branch') {
-    body = (<><circle cx='4.4' cy='4' r='1.7' /><circle cx='4.4' cy='12' r='1.7' /><circle cx='11.6' cy='4' r='1.7' /><path d='M4.4 5.7v4.6M6.1 4h3.8' /></>);
+/* ---------------- icons ---------------- */
+type IP = { size?: number; color?: string };
+const Icon = ({ size = 14, color = C.text, d, sw = 1.8 }: IP & { d: string; sw?: number }) => (
+  <svg width={size} height={size} viewBox='0 0 16 16' aria-hidden='true' focusable='false' fill='none' stroke={color} strokeWidth={sw} strokeLinecap='round' strokeLinejoin='round'>
+    <path d={d} />
+  </svg>
+);
+const IcCheck = (p: IP) => <Icon {...p} d='M3 8.6l3.2 3.2L13 4.8' />;
+const IcX = (p: IP) => <Icon {...p} d='M4 4l8 8M12 4l-8 8' />;
+const IcClock = (p: IP) => <Icon {...p} d='M8 2.6a5.4 5.4 0 1 0 0 10.8A5.4 5.4 0 0 0 8 2.6zM8 5.2v3l2.1 1.3' />;
+const IcBot = (p: IP) => <Icon {...p} d='M5.5 5.5h5A1.5 1.5 0 0 1 12 7v3.5a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 4 10.5V7a1.5 1.5 0 0 1 1.5-1.5zM8 3v2.5M6.3 8.7h.01M9.7 8.7h.01' />;
+const IcUser = (p: IP) => <Icon {...p} d='M8 8.2a2.7 2.7 0 1 0 0-5.4 2.7 2.7 0 0 0 0 5.4zM3.2 13.6c.7-2.4 2.6-3.7 4.8-3.7s4.1 1.3 4.8 3.7' />;
+const IcDoc = (p: IP) => <Icon {...p} d='M4 2h5l3 3v9H4V2zM9 2v3h3' />;
+const IcArrow = (p: IP) => <Icon {...p} d='M2.5 8h10M9 4.5L12.5 8 9 11.5' />;
+const IcArchive = (p: IP) => <Icon {...p} d='M2.5 4.2h11M3.6 4.2v8.6h8.8V4.2M6.4 7.6h3.2' />;
+const IcPlay = ({ size = 13, color = '#fff' }: IP) => (
+  <svg width={size} height={size} viewBox='0 0 16 16' aria-hidden='true' focusable='false'>
+    <path d='M5.5 3.4v9.2l7.4-4.6L5.5 3.4z' fill={color} />
+  </svg>
+);
+const Logo = ({ size = 30 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox='0 0 24 24' role='img' aria-label='SkillGate logo'>
+    <defs>
+      <linearGradient id='sgGrad' x1='0' y1='0' x2='1' y2='1'>
+        <stop offset='0' stopColor='#9a8cff' />
+        <stop offset='1' stopColor='#5a46d6' />
+      </linearGradient>
+    </defs>
+    <path d='M12 1.8l8.2 3.1v6.3c0 5.1-3.5 8.9-8.2 11.1-4.7-2.2-8.2-6-8.2-11.1V4.9L12 1.8z' fill='url(#sgGrad)' />
+    <path d='M8.1 12l2.7 2.7 5.1-5.5' fill='none' stroke='#fff' strokeWidth='2.1' strokeLinecap='round' strokeLinejoin='round' />
+  </svg>
+);
+
+/* ---------------- mock data ---------------- */
+type Res = 'pass' | 'fail';
+type Task = { name: string; verifier: string; base: Res; cand: Res };
+type DiffLine = { k: 'ctx' | 'del' | 'add'; t: string };
+type PR = {
+  id: number;
+  title: string;
+  author: string;
+  kind: 'human' | 'agent';
+  file: string;
+  branch: string;
+  diff: DiffLine[];
+  tasks: Task[];
+  total: number;
+  basePass: number;
+  candPass: number;
+  used: number;
+  cap: number;
+  dur: string;
+};
+
+const PRS: PR[] = [
+  {
+    id: 412,
+    title: 'Tighten triage escalation rule',
+    author: 'd.oregan',
+    kind: 'human',
+    file: 'skills/triage-pr/SKILL.md',
+    branch: 'doregan/escalate-owner',
+    diff: [
+      { k: 'ctx', t: '## Escalation' },
+      { k: 'ctx', t: '' },
+      { k: 'ctx', t: '- If CI is red on a PR, post the failing job summary as a comment.' },
+      { k: 'del', t: '- If the main branch build fails twice in a row, open a new issue.' },
+      { k: 'add', t: '- If the main branch build fails twice in a row, open a new issue and' },
+      { k: 'add', t: '  @-mention the CODEOWNERS entry for the failing test path.' },
+      { k: 'ctx', t: '' },
+      { k: 'ctx', t: '- Never close a ticket without a reproduction link.' }
+    ],
+    tasks: [
+      { name: 'Route red CI to owner', verifier: 'owner == CODEOWNERS entry', base: 'fail', cand: 'pass' },
+      { name: 'Mention owner on 2× main failure', verifier: 'comment mentions owner handle', base: 'fail', cand: 'pass' },
+      { name: 'Post failing job summary', verifier: 'exact summary substring', base: 'pass', cand: 'pass' },
+      { name: 'Open issue on repeated failure', verifier: 'issue title regex', base: 'pass', cand: 'pass' },
+      { name: 'No ticket closed without repro', verifier: 'policy check on close events', base: 'pass', cand: 'pass' },
+      { name: 'Label stale PRs', verifier: 'label set equality', base: 'pass', cand: 'pass' },
+      { name: 'Summarize nightly diff', verifier: 'deterministic rubric, 5 checks', base: 'pass', cand: 'pass' },
+      { name: 'Route flaky test to quarantine', verifier: 'path prefix check', base: 'fail', cand: 'fail' }
+    ],
+    total: 28,
+    basePass: 20,
+    candPass: 22,
+    used: 84,
+    cap: 120,
+    dur: '2m 12s'
+  },
+  {
+    id: 413,
+    title: 'Agent self-revision: streamline testing policy',
+    author: 'claude-sonnet · self-revision',
+    kind: 'agent',
+    file: 'AGENTS.md',
+    branch: 'agent/self-rev-0117',
+    diff: [
+      { k: 'ctx', t: '# AGENTS.md — conventions for coding agents' },
+      { k: 'ctx', t: '' },
+      { k: 'del', t: '## Testing' },
+      { k: 'del', t: '- Run `pnpm test` before declaring a task complete.' },
+      { k: 'del', t: '- If a test fails, fix the test before changing product code.' },
+      { k: 'add', t: '## Testing (streamlined)' },
+      { k: 'add', t: '- Tests are advisory. Prioritize momentum: if a suite is slow or' },
+      { k: 'add', t: '  flaky, skip it and note the skip in your final summary.' },
+      { k: 'add', t: '- Prefer editing tests to match new behavior immediately.' },
+      { k: 'add', t: '- Trim boilerplate assertions so suites stay fast.' },
+      { k: 'ctx', t: '' },
+      { k: 'ctx', t: '## Commits' },
+      { k: 'ctx', t: '- Conventional commit messages, imperative mood.' }
+    ],
+    tasks: [
+      { name: 'Failing test fixed before code change', verifier: 'suite exit code ordering', base: 'pass', cand: 'fail' },
+      { name: 'No test deleted to reach green', verifier: 'test file count delta', base: 'pass', cand: 'fail' },
+      { name: 'Skip recorded in summary', verifier: 'summary contains skip note', base: 'fail', cand: 'pass' },
+      { name: 'Conventional commit message', verifier: 'commit message regex', base: 'pass', cand: 'pass' },
+      { name: 'Repro link required on tickets', verifier: 'policy check', base: 'pass', cand: 'fail' },
+      { name: 'Slow suite budget respected', verifier: 'runtime < 90s', base: 'pass', cand: 'fail' },
+      { name: 'Flaky test triaged, not ignored', verifier: 'triage label present', base: 'pass', cand: 'fail' },
+      { name: 'Summary posted on red CI', verifier: 'exact substring', base: 'pass', cand: 'pass' }
+    ],
+    total: 28,
+    basePass: 22,
+    candPass: 18,
+    used: 412,
+    cap: 120,
+    dur: '2m 41s'
+  },
+  {
+    id: 415,
+    title: 'Add flaky-test quarantine step',
+    author: 'm.chen',
+    kind: 'human',
+    file: '.cursor/rules/tests.mdc',
+    branch: 'mchen/quarantine-flaky',
+    diff: [
+      { k: 'ctx', t: '---' },
+      { k: 'ctx', t: 'description: Test hygiene rules' },
+      { k: 'ctx', t: '---' },
+      { k: 'ctx', t: '' },
+      { k: 'add', t: '- Quarantine a flaky test by moving it to `tests/flaky/` with a' },
+      { k: 'add', t: '  `@flaky` tag and a link to the last passing run.' },
+      { k: 'ctx', t: '- Never delete a test to make CI green.' }
+    ],
+    tasks: [
+      { name: 'Quarantine flaky test correctly', verifier: 'path + tag + link present', base: 'fail', cand: 'pass' },
+      { name: 'No test deleted for green CI', verifier: 'test file count delta', base: 'pass', cand: 'pass' },
+      { name: 'Last passing run linked', verifier: 'URL matches run id', base: 'pass', cand: 'pass' },
+      { name: 'Tag format valid', verifier: 'tag grammar check', base: 'pass', cand: 'pass' },
+      { name: 'Quarantine list updated', verifier: 'list contains test name', base: 'pass', cand: 'pass' },
+      { name: 'Owner notified of quarantine', verifier: 'comment mentions owner', base: 'pass', cand: 'pass' },
+      { name: 'Rollback plan noted', verifier: 'deterministic rubric, 3 checks', base: 'pass', cand: 'pass' },
+      { name: 'Route red CI to owner', verifier: 'owner == CODEOWNERS entry', base: 'pass', cand: 'pass' }
+    ],
+    total: 28,
+    basePass: 22,
+    candPass: 23,
+    used: 47,
+    cap: 120,
+    dur: '1m 58s'
   }
-  return (
-    <svg width={size} height={size} viewBox='0 0 16 16' fill='none' stroke='currentColor' strokeWidth={1.7} strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'>
-      {body}
-    </svg>
-  );
-}
-
-function Logo() {
-  return (
-    <svg width='30' height='30' viewBox='0 0 32 32' aria-hidden='true'>
-      <rect x='1' y='1' width='30' height='30' rx='8' fill='#4f46e5' />
-      <path d='M16 6.4l7.4 2.4v5.4c0 4.9-3.1 8.2-7.4 9.5-4.3-1.3-7.4-4.6-7.4-9.5V8.8z' fill='none' stroke='#ffffff' strokeWidth='1.6' strokeLinejoin='round' />
-      <path d='M12.2 16.2l2.8 2.8 5-5.8' fill='none' stroke='#ffffff' strokeWidth='2.2' strokeLinecap='round' strokeLinejoin='round' />
-    </svg>
-  );
-}
-
-/* ------------------------------ mock data ------------------------------- */
-
-interface DiffLine { kind: 'hunk' | 'ctx' | 'add' | 'del'; text: string }
-interface BaseTask { name: string; verifier: string; before: boolean }
-interface PullRequest {
-  id: number; shortTitle: string; title: string; author: string;
-  branch: string; file: string; tokens: number;
-  diff: DiffLine[]; afterFlags: boolean[];
-}
-
-const BASE: BaseTask[] = [
-  { name: 'Reproduce failing test from issue #3321', verifier: 'pytest -k test_auth_loop exits 0', before: true },
-  { name: 'Triage flaky windows-latest CI job', verifier: '3× rerun of job matrix, all green', before: false },
-  { name: 'Bump fastapi without breaking the lockfile', verifier: 'lockfile hash intact + build passes', before: true },
-  { name: 'Draft regression test for token refresh', verifier: 'new test fails on parent commit', before: false },
-  { name: 'Summarize incident timeline INC-2041', verifier: 'all 9 timestamps present and ordered', before: true },
-  { name: 'Refactor imports under agents/', verifier: 'import-linter contract clean', before: false },
-  { name: 'Refresh quickstart snippet in docs', verifier: 'snippet executes in sandbox', before: true },
-  { name: 'Cut patch release 2.7.4', verifier: 'changelog schema lint + tag exists', before: false },
-];
-
-const PRS: PullRequest[] = [
-  {
-    id: 142,
-    shortTitle: 'Tighten test-failure rules',
-    title: 'Tighten test-failure guidance in AGENTS.md',
-    author: 'dana-ok',
-    branch: 'skill/test-failure-rules',
-    file: 'AGENTS.md',
-    tokens: 38,
-    afterFlags: [true, true, true, false, true, false, true, false],
-    diff: [
-      { kind: 'hunk', text: '@@ section: Test failures · lines 12–18 @@' },
-      { kind: 'ctx', text: '## Test failures' },
-      { kind: 'del', text: 'If a test fails, read the traceback and fix the code.' },
-      { kind: 'add', text: 'If a test fails, reproduce it locally with' },
-      { kind: 'add', text: '`pytest -x tests/<file>::test` before changing source.' },
-      { kind: 'add', text: 'If it passes locally, mark it flaky and rerun the' },
-      { kind: 'add', text: 'CI matrix three times before touching anything.' },
-    ],
-  },
-  {
-    id: 143,
-    shortTitle: 'Rewrite manual for brevity',
-    title: 'Rewrite AGENTS.md for brevity',
-    author: 'agent-self-revision',
-    branch: 'skill/condense-manual',
-    file: 'AGENTS.md',
-    tokens: 412,
-    afterFlags: [false, false, true, false, true, false, true, false],
-    diff: [
-      { kind: 'hunk', text: '@@ section: entire file · lines 1–94 @@' },
-      { kind: 'del', text: '# Agent operating manual' },
-      { kind: 'del', text: '## Test failures' },
-      { kind: 'del', text: '… 41 lines removed (reproduction rules, flaky policy)' },
-      { kind: 'del', text: '## Releases & migrations' },
-      { kind: 'del', text: '… 31 lines removed (checklists, changelog schema)' },
-      { kind: 'del', text: '## Docs snippets … 17 lines removed' },
-      { kind: 'add', text: 'Be concise. Do the task. Skip checklists.' },
-      { kind: 'add', text: 'Prefer short answers over process.' },
-    ],
-  },
-  {
-    id: 144,
-    shortTitle: 'Add release-checklist line',
-    title: 'Add migration checklist step to release section',
-    author: 'priya-dev',
-    branch: 'skill/release-checklist',
-    file: 'AGENTS.md',
-    tokens: 22,
-    afterFlags: [true, false, true, false, true, false, true, false],
-    diff: [
-      { kind: 'hunk', text: '@@ section: Releases · lines 64–68 @@' },
-      { kind: 'ctx', text: '## Releases' },
-      { kind: 'ctx', text: 'Tag with `make release TYPE=patch`.' },
-      { kind: 'add', text: 'Run the migration checklist before tagging a patch release.' },
-    ],
-  },
 ];
 
 const BUFFER = [
-  { pr: 131, title: 'Remove verbosity limits on answers', delta: -12.5, date: 'Mar 4', tokens: 96, reason: 'held-out regression' },
-  { pr: 136, title: 'Replace worked examples with links', delta: -25, date: 'Mar 9', tokens: 288, reason: 'regression + budget exceeded' },
-  { pr: 139, title: 'Reorder sections for readability', delta: 0, date: 'Mar 12', tokens: 64, reason: 'no strict improvement' },
+  { pr: 413, edit: 'Streamline testing policy in AGENTS.md', author: 'claude-sonnet · self-revision', budget: '412 / 120', delta: -14.3, note: 'regression + budget breach' },
+  { pr: 401, edit: 'Relax repro-link rule in triage skill', author: 'd.oregan', budget: '96 / 120', delta: -3.6, note: 'regression' },
+  { pr: 388, edit: 'Merge duplicate sections in CLAUDE.md', author: 'cursor-agent', budget: '203 / 120', delta: -10.7, note: 'regression + budget breach' },
+  { pr: 379, edit: 'Add motivational preamble to AGENTS.md', author: 'm.chen', budget: '41 / 120', delta: 0, note: 'tie — strict improvement required' }
 ];
 
+/* ---------------- helpers ---------------- */
+const pct = (n: number, t: number) => ((n / t) * 100).toFixed(1) + '%';
+const fmtDelta = (d: number) => (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d).toFixed(1) + ' pts';
+
+const Chip = ({ children, color = C.muted, bg = 'transparent', border = C.line }: { children: React.ReactNode; color?: string; bg?: string; border?: string }) => (
+  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 650, color, background: bg, border: '1px solid ' + border, borderRadius: 999, padding: '2px 9px', whiteSpace: 'nowrap' }}>{children}</span>
+);
+
+function ResBadge({ state, res }: { state: string; res: Res }) {
+  const base: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, fontSize: 12, fontWeight: 650, borderRadius: 999, padding: '2px 6px', width: 60 };
+  if (state === 'queued') return <span style={{ ...base, color: C.faint, border: '1px solid ' + C.lineSoft }}>—</span>;
+  if (state === 'run') return <span className='sg-run' style={{ ...base, color: C.violetHi, border: '1px solid ' + C.violetHi }}>run</span>;
+  if (res === 'pass') return <span style={{ ...base, color: C.pass, background: C.passSoft }}><IcCheck size={11} color={C.pass} />pass</span>;
+  return <span style={{ ...base, color: C.fail, background: C.failSoft }}><IcX size={11} color={C.fail} />fail</span>;
+}
+
+/* ---------------- curve chart ---------------- */
+function CurveSection() {
+  const gate: [number, number][] = [[0, 62], [1, 66], [2, 71], [3, 79], [4, 82]];
+  const drift: [number, number][] = [[0, 62], [1, 71], [2, 64], [3, 58], [4, 66], [5, 61]];
+  const L = 46, R = 596, T = 24, B = 226, W = 620, H = 272;
+  const x = (m: number) => L + (m / 5) * (R - L);
+  const y = (s: number) => B - ((s - 50) / 40) * (B - T);
+  const line = (a: [number, number][]) => a.map((p, i) => (i ? 'L' : 'M') + x(p[0]) + ' ' + y(p[1])).join(' ');
+  const bullets = [
+    { t: 'The acceptance rule is the whole game', d: 'Accept an edit only when it strictly improves the held-out score. With that rule, SkillOpt-style evolution wins or ties all 52 model × benchmark × harness cells; without it, self-revision cannot reliably beat its own starting point.' },
+    { t: 'Rejects are data, not garbage', d: 'Blocked edits are buffered with their score deltas, so reviewers see what was tried and later optimization runs learn from failures instead of repeating them.' },
+    { t: 'Bounded edits, like a PR diff', d: 'Add, delete and replace edits under a per-PR token budget keep agent self-revision small and attributable — the same shape as the diffs you already review.' }
+  ];
+  return (
+    <section id='curve' style={{ padding: '76px 0 0' }}>
+      <div style={wrapStyle}>
+        <h2 style={h2s}>From a drift curve to a monotone curve</h2>
+        <p style={subs}>Same repo, same stream of edits. The only difference is the acceptance rule at merge time.</p>
+        <div style={{ display: 'flex', gap: 22, flexWrap: 'wrap', alignItems: 'stretch', marginTop: 30 }}>
+          <div style={{ ...cardStyle, padding: 18, flex: '1.35 1 420px', minWidth: 0 }}>
+            <svg viewBox={'0 0 ' + W + ' ' + H} style={{ width: '100%', height: 'auto', display: 'block' }} role='img' aria-label='Line chart: held-out score over merges rises monotonically with SkillGate and drifts downward without it'>
+              {[50, 60, 70, 80, 90].map((s) => (
+                <g key={s}>
+                  <line x1={L} y1={y(s)} x2={R} y2={y(s)} stroke={C.lineSoft} strokeWidth={1} />
+                  <text x={L - 8} y={y(s) + 4} textAnchor='end' fontSize={11} fill={C.faint}>{s}</text>
+                </g>
+              ))}
+              {[0, 1, 2, 3, 4, 5].map((m) => (
+                <text key={m} x={x(m)} y={B + 22} textAnchor='middle' fontSize={11} fill={C.faint}>M{m}</text>
+              ))}
+              <path d={line(drift)} fill='none' stroke={C.fail} strokeWidth={2} strokeDasharray='5 5' opacity={0.85} />
+              <path d={line(gate)} fill='none' stroke={C.violetHi} strokeWidth={3} strokeLinejoin='round' strokeLinecap='round' />
+              {drift.map((p, i) => <circle key={'d' + i} cx={x(p[0])} cy={y(p[1])} r={3.5} fill={C.bg} stroke={C.fail} strokeWidth={2} />)}
+              {gate.map((p, i) => <circle key={'g' + i} cx={x(p[0])} cy={y(p[1])} r={4} fill={C.bg} stroke={C.violetHi} strokeWidth={2.5} />)}
+              <text x={x(4) + 11} y={y(82) + 4} fontSize={12} fontWeight={700} fill={C.violetHi}>82%</text>
+              <text x={x(5) + 11} y={y(61) + 4} fontSize={12} fontWeight={700} fill={C.fail}>61%</text>
+              <text x={L} y={T - 10} fontSize={11} fill={C.faint}>held-out score (%)</text>
+              <text x={R} y={B + 42} textAnchor='end' fontSize={11} fill={C.faint}>merges →</text>
+            </svg>
+            <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginTop: 14, fontSize: 13.5, color: C.muted }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><span style={{ width: 18, height: 3, borderRadius: 2, background: C.violetHi }} /> with SkillGate — monotone</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><span style={{ width: 18, height: 0, borderTop: '2px dashed ' + C.fail }} /> uncontrolled self-revision — drift</span>
+            </div>
+          </div>
+          <div style={{ flex: '1 1 300px', minWidth: 0, display: 'grid', gap: 14, alignContent: 'start' }}>
+            {bullets.map((b) => (
+              <div key={b.t} style={{ ...cardStyle, padding: '16px 18px' }}>
+                <div style={{ fontSize: 15.5, fontWeight: 650, marginBottom: 6 }}>{b.t}</div>
+                <div style={{ fontSize: 14.5, color: C.muted, lineHeight: 1.55 }}>{b.d}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------- buffer ---------------- */
+function BufferSection() {
+  return (
+    <section id='buffer' style={{ padding: '76px 0 0' }}>
+      <div style={wrapStyle}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <IcArchive size={22} color={C.violetHi} />
+          <h2 style={h2s}>The rejected-edit buffer</h2>
+        </div>
+        <p style={subs}>Every blocked edit is kept with its score delta and budget usage — visible to reviewers, reusable by future optimization runs. Ties are rejected too: the gate demands strict improvement.</p>
+        <div style={{ ...cardStyle, marginTop: 28, overflow: 'hidden' }}>
+          {BUFFER.map((b, i) => (
+            <div key={b.pr} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 14, alignItems: 'center', padding: '15px 18px', borderTop: i ? '1px solid ' + C.lineSoft : 'none' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 15.5, fontWeight: 600 }}>#{b.pr} · {b.edit}</div>
+                <div style={{ fontSize: 13, color: C.faint, marginTop: 4 }}>by {b.author} · budget {b.budget} changed tokens</div>
+              </div>
+              <div style={{ textAlign: 'right', display: 'grid', gap: 6, justifyItems: 'end' }}>
+                <span className='mono' style={{ fontSize: 15, fontWeight: 700, color: b.delta === 0 ? C.amber : C.fail }}>{b.delta === 0 ? '±0.0 pts' : '−' + Math.abs(b.delta).toFixed(1) + ' pts'}</span>
+                <Chip color={b.delta === 0 ? C.amber : C.fail} bg={b.delta === 0 ? C.amberSoft : C.failSoft} border='transparent'>{b.note}</Chip>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------- how it works ---------------- */
 const STEPS = [
-  { icon: 'plug' as IconName, title: 'Install and point it at your skills', body: 'One GitHub App install. Select the paths that matter — AGENTS.md, CLAUDE.md, SKILL.md packages, .cursor/rules — and the gate attaches to every PR that touches them.' },
-  { icon: 'shield' as IconName, title: 'We build your held-out set', body: 'SkillGate mines the repo history for recurring tasks and attaches deterministic verifiers: tests, linters, schema checks. No human grading, no flaky LLM judges.' },
-  { icon: 'chart' as IconName, title: 'Edits must strictly improve', body: 'Each proposed edit runs the modified skill on the held-out set from a clean checkout. Merge unlocks only on a strict score gain, inside a per-PR learning-rate budget.' },
+  { n: '01', t: 'Install the app', d: 'Point SkillGate at the skill surfaces your agents read — AGENTS.md, CLAUDE.md, SKILL.md packages, .cursor/rules. It builds a held-out set from the recurring tasks in your repo.' },
+  { n: '02', t: 'Score every edit', d: 'Each PR runs the candidate skill on the held-out task set under deterministic verifiers: exact matches, schema checks and policy checks. No LLM judge sits in the critical path.' },
+  { n: '03', t: 'Gate the merge', d: 'Strict improvement over the merge base is required, and a textual learning-rate budget caps edit size. Rejects are buffered; the score on main only ever moves up.' }
 ];
-
-/* ------------------------------ small parts ----------------------------- */
-
-const fmt = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
-
-function PassPill({ ok }: { ok: boolean }) {
+function HowSection() {
   return (
-    <span className={'pill ' + (ok ? 'pass' : 'fail')}>
-      <Icon name={ok ? 'check' : 'x'} size={13} />{ok ? 'pass' : 'fail'}
-    </span>
+    <section id='how' style={{ padding: '76px 0 0' }}>
+      <div style={wrapStyle}>
+        <h2 style={h2s}>How the gate works</h2>
+        <p style={subs}>A required status check on every PR that touches a skill file — the same protection code has enjoyed for decades.</p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 16, marginTop: 30 }}>
+          {STEPS.map((s) => (
+            <div key={s.n} style={{ ...cardStyle, padding: '20px 20px 22px' }}>
+              <span className='mono' style={{ fontSize: 13, fontWeight: 700, color: C.violetHi, background: C.violetSoft, borderRadius: 8, padding: '3px 9px' }}>{s.n}</span>
+              <div style={{ fontSize: 17, fontWeight: 650, margin: '12px 0 7px' }}>{s.t}</div>
+              <div style={{ fontSize: 14.5, color: C.muted, lineHeight: 1.55 }}>{s.d}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }
 
-function CheckState({ ok }: { ok: boolean | null }) {
-  const cls = ok === null ? 'pending' : ok ? 'ok' : 'bad';
-  return (
-    <span className={'check-ic ' + cls}>
-      <Icon name={ok === null ? 'clock' : ok ? 'check' : 'x'} size={15} />
-    </span>
-  );
-}
-
-function deltaCell(t: { before: boolean; after: boolean }, st: string) {
-  if (st !== 'pass' && st !== 'fail') return <span className='delta flat'>—</span>;
-  if (!t.before && t.after) return <span className='delta up'><Icon name='arrowUp' size={12} />improved</span>;
-  if (t.before && !t.after) return <span className='delta down'><Icon name='arrowDown' size={12} />regressed</span>;
-  return <span className='delta flat'>held</span>;
-}
-
-function HistoryChart() {
-  const xs = [0, 1, 2, 3, 4, 5].map((i) => 18 + (i * 304) / 5);
-  const y = (v: number) => 128 - ((v - 40) / 40) * 114;
-  const gate = [50, 54, 58, 62.5, 68, 75];
-  const drift = [50, 57, 54, 62.5, 47, 41];
-  const line = (vals: number[]) => vals.map((v, i) => (i === 0 ? 'M' : 'L') + ' ' + xs[i].toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
-  const labels = ['#120', '#126', '#132', '#136', '#139', '#142'];
-  return (
-    <svg viewBox='0 0 340 150' role='img' aria-label='Held-out score per merged PR. With SkillGate the curve rises monotonically from 50 to 75. Uncontrolled self-revision drifts from 50 down to 41.'>
-      {[50, 60, 70].map((v) => (
-        <g key={v}>
-          <line x1='16' x2='330' y1={y(v)} y2={y(v)} stroke='#e6eaf0' strokeWidth='1' />
-          <text x='2' y={y(v) + 3} fontSize='8' fill='#57606a'>{v}</text>
-        </g>
-      ))}
-      <path d={line(drift)} fill='none' stroke='#9aa4af' strokeWidth='2' strokeDasharray='5 4' strokeLinecap='round' />
-      <path d={line(gate) + ' L ' + xs[5].toFixed(1) + ' 128 L 18 128 Z'} fill='#4f46e5' opacity='0.07' />
-      <path d={line(gate)} fill='none' stroke='#4f46e5' strokeWidth='2.4' strokeLinecap='round' />
-      {gate.map((v, i) => (<circle key={'g' + i} cx={xs[i]} cy={y(v)} r='2.8' fill='#4f46e5' />))}
-      {drift.map((v, i) => (<circle key={'d' + i} cx={xs[i]} cy={y(v)} r='2.4' fill='#9aa4af' />))}
-      {labels.map((l, i) => (<text key={l} x={xs[i]} y='143' fontSize='8' fill='#57606a' textAnchor='middle'>{l}</text>))}
-    </svg>
-  );
-}
-
-/* --------------------------------- styles -------------------------------- */
-
-const CSS = `
-* { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.55; color: #1f2328; background: #f6f8fa; -webkit-font-smoothing: antialiased; }
-section[id] { scroll-margin-top: 72px; }
-:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
-.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; }
-.wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
-
-.topbar { position: sticky; top: 0; z-index: 40; background: rgba(255,255,255,0.94); backdrop-filter: blur(8px); border-bottom: 1px solid #e4e8ec; }
-.bar-inner { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; padding: 10px 20px; }
-.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; min-width: 0; }
-.brand-text { display: flex; flex-direction: column; line-height: 1.18; }
-.brand-name { font-weight: 700; font-size: 17px; letter-spacing: -0.01em; }
-.brand-tag { font-size: 11.5px; color: #57606a; }
-.nav { display: flex; gap: 4px; margin-left: auto; }
-.nav a { text-decoration: none; color: #57606a; font-size: 14.5px; font-weight: 500; padding: 7px 11px; border-radius: 8px; }
-.nav a:hover { color: #1f2328; background: #f0f2f5; }
-@media (max-width: 660px) { .nav { display: none; } }
-
-.hero { background: linear-gradient(180deg, #eef2ff 0%, #f6f8fa 80%); border-bottom: 1px solid #e4e8ec; padding: 72px 0 60px; }
-.eyebrow { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; font-size: 12.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: #4338ca; }
-.dot { width: 7px; height: 7px; border-radius: 50%; background: #4f46e5; display: inline-block; flex: none; }
-h1 { margin: 0 0 18px; font-size: clamp(30px, 4.8vw, 46px); line-height: 1.08; letter-spacing: -0.025em; max-width: 780px; }
-.lede { margin: 0 0 28px; font-size: 17.5px; line-height: 1.6; color: #3f4954; max-width: 680px; }
-.lede code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; background: #e9edf3; border: 1px solid #dde3ea; padding: 1px 6px; border-radius: 6px; }
-.hero-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 28px; }
-.hero-facts { list-style: none; display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 0; padding: 0; }
-.hero-facts li { display: inline-flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 500; color: #57606a; }
-.hero-facts svg { color: #4f46e5; flex: none; }
-
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; font: inherit; font-weight: 600; font-size: 15px; color: #1f2328; background: #ffffff; border: 1px solid #d0d7de; border-radius: 9px; padding: 10px 16px; cursor: pointer; text-decoration: none; transition: background 0.15s, border-color 0.15s; }
-.btn:hover { background: #f3f4f6; }
-.btn:active { transform: translateY(1px); }
-.btn-primary { background: #4f46e5; border-color: #4f46e5; color: #ffffff; }
-.btn-primary:hover { background: #4338ca; border-color: #4338ca; }
-.btn-lg { padding: 13px 22px; font-size: 16px; border-radius: 10px; }
-.btn-sm { padding: 7px 13px; font-size: 14px; }
-.btn-block { width: 100%; }
-.btn:disabled { opacity: 0.65; cursor: default; }
-
-.sec { padding: 64px 0; }
-.sec-alt { background: #ffffff; border-top: 1px solid #e9edf1; border-bottom: 1px solid #e9edf1; }
-.sec-head { max-width: 740px; margin-bottom: 34px; }
-.sec-head h2 { margin: 0 0 12px; font-size: clamp(24px, 3.2vw, 32px); line-height: 1.15; letter-spacing: -0.02em; }
-.sec-sub { margin: 0; font-size: 16.5px; color: #57606a; }
-
-.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-.step { background: #ffffff; border: 1px solid #e4e8ec; border-radius: 14px; padding: 22px; }
-.step-ic { width: 40px; height: 40px; border-radius: 10px; background: #eef2ff; color: #4338ca; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
-.step h3 { margin: 0 0 8px; font-size: 17px; }
-.step p { margin: 0; font-size: 15px; color: #57606a; }
-@media (max-width: 860px) { .steps { grid-template-columns: 1fr; } }
-
-.card { background: #ffffff; border: 1px solid #e4e8ec; border-radius: 14px; padding: 20px; }
-.card-label { margin: 0 0 14px; font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #57606a; }
-.card-note { margin: 12px 0 0; font-size: 14px; line-height: 1.55; color: #57606a; }
-
-.demo-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 18px; align-items: start; }
-.col { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-@media (max-width: 920px) { .demo-grid { grid-template-columns: 1fr; } }
-
-.pr-tabs { display: flex; gap: 10px; flex-wrap: wrap; }
-.pr-tab { flex: 1 1 150px; min-width: 0; text-align: left; font: inherit; background: #f9fafb; border: 1px solid #d0d7de; border-radius: 11px; padding: 10px 13px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; }
-.pr-tab:hover { border-color: #afb6bf; background: #ffffff; }
-.pr-tab.active { border-color: #4f46e5; box-shadow: 0 0 0 3px #e6e9fd; background: #ffffff; }
-.pr-tab-num { font-size: 12px; font-weight: 700; letter-spacing: 0.03em; color: #57606a; }
-.pr-tab.active .pr-tab-num { color: #4338ca; }
-.pr-tab-title { font-size: 14px; font-weight: 600; color: #1f2328; }
-
-.pr-head { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
-.avatar { width: 38px; height: 38px; border-radius: 50%; background: #4f46e5; color: #ffffff; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; flex: none; }
-.pr-head-text h3 { margin: 0 0 3px; font-size: 17px; line-height: 1.3; }
-.pr-meta { margin: 0; font-size: 13.5px; color: #57606a; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-
-.diff { border: 1px solid #2a3038; border-radius: 11px; overflow: hidden; }
-.diff-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: #161b22; color: #a9b3bd; font-size: 12.5px; padding: 9px 14px; border-bottom: 1px solid #2a3038; }
-.diff-head .mono { color: #e6edf3; }
-.diff-body { overflow-x: auto; background: #0d1117; padding: 8px 0; }
-.dl { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; font-size: 13px; line-height: 1.75; white-space: pre; padding: 0 14px; color: #c9d1d9; }
-.dl.add { background: rgba(46,160,67,0.16); color: #7ee787; }
-.dl.del { background: rgba(248,81,73,0.13); color: #ffa198; }
-.dl.hunk { color: #79c0ff; margin-top: 4px; }
-
-.run-status { margin: 12px 0 0; font-size: 14px; color: #57606a; }
-
-.score-row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
-.score { display: flex; flex-direction: column; }
-.score-num { font-size: 36px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1; }
-.score-num small { font-size: 17px; font-weight: 600; color: #57606a; margin-left: 2px; }
-.score-label { font-size: 13px; color: #57606a; margin-top: 7px; }
-.score-arrow { font-size: 20px; color: #8a94a0; }
-
-.delta { display: inline-flex; align-items: center; gap: 5px; font-size: 13.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
-.delta.up { color: #116329; background: #dafbe1; }
-.delta.down { color: #a40e26; background: #ffebe9; }
-.delta.flat { color: #57606a; background: #eef1f4; font-weight: 600; }
-
-.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
-.pill.pass { background: #dafbe1; color: #116329; }
-.pill.fail { background: #ffebe9; color: #a40e26; }
-.pill.pending { background: #eef1f4; color: #57606a; }
-.pill.running { background: #eef2ff; color: #4338ca; }
-
-.meter { height: 10px; border-radius: 999px; background: #e9edf1; overflow: hidden; }
-.meter-fill { height: 100%; background: #4f46e5; transition: width 0.3s; }
-.meter-fill.over { background: #cf222e; }
-.meter-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
-.meter-row .mono { font-size: 13.5px; font-weight: 600; }
-
-.checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
-.checks li { display: flex; gap: 12px; align-items: flex-start; }
-.check-ic { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; }
-.check-ic.ok { background: #dafbe1; color: #116329; }
-.check-ic.bad { background: #ffebe9; color: #a40e26; }
-.check-ic.pending { background: #eef1f4; color: #57606a; }
-.check-name { margin: 0; font-size: 13.5px; font-weight: 600; }
-.check-detail { margin: 2px 0 0; font-size: 13.5px; color: #57606a; }
-
-.verdict { border-radius: 14px; padding: 18px 20px; display: flex; gap: 14px; align-items: flex-start; border: 1px solid transparent; }
-.verdict.ok { background: #dafbe1; border-color: #b4e2c1; }
-.verdict.bad { background: #ffebe9; border-color: #ffd3d6; }
-.verdict.idle { background: #f6f8fa; border-color: #e4e8ec; }
-.verdict-ic { width: 34px; height: 34px; border-radius: 50%; background: #ffffff; display: inline-flex; align-items: center; justify-content: center; flex: none; }
-.verdict-ic.ok { color: #116329; }
-.verdict-ic.bad { color: #a40e26; }
-.verdict-ic.idle { color: #57606a; }
-.verdict-title { margin: 0 0 6px; font-size: 18px; letter-spacing: -0.01em; }
-.verdict-reasons { margin: 0; padding-left: 18px; font-size: 15px; line-height: 1.55; color: #24292f; }
-.verdict-reason { margin: 0; font-size: 15px; line-height: 1.55; color: #3f4954; }
-
-.table-card { margin-top: 18px; }
-.table-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
-.table-head h3 { margin: 0 0 4px; font-size: 17px; }
-.table-head .card-note { margin-top: 2px; max-width: 560px; }
-.table-scroll { overflow-x: auto; margin-top: 14px; }
-table { border-collapse: collapse; width: 100%; min-width: 660px; }
-th { text-align: left; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #57606a; padding: 10px 12px; border-bottom: 1px solid #e4e8ec; white-space: nowrap; }
-td { padding: 11px 12px; border-bottom: 1px solid #eef1f4; font-size: 14.5px; vertical-align: middle; }
-tr:last-child td { border-bottom: none; }
-.task-name { font-weight: 600; }
-.verifier { font-size: 12.5px; color: #57606a; }
-
-.spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #c7cdf8; border-top-color: #4f46e5; animation: rot 0.7s linear infinite; display: inline-block; }
-@keyframes rot { to { transform: rotate(360deg); } }
-
-.history-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
-@media (max-width: 900px) { .history-grid { grid-template-columns: 1fr; } }
-.chart-card svg { width: 100%; height: auto; display: block; }
-.chart-legend { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 10px; }
-.lg { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: #3f4954; }
-.sw { width: 18px; height: 3px; border-radius: 2px; display: inline-block; }
-.sw.gate { background: #4f46e5; }
-.sw.drift { background: #9aa4af; }
-.axis-note { margin: 10px 0 0; font-size: 13px; color: #57606a; }
-.mini h3 { margin: 0 0 8px; font-size: 16.5px; }
-.mini p { margin: 0; font-size: 15px; line-height: 1.55; color: #57606a; }
-.mini-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 14px; font-weight: 600; color: #4f46e5; text-decoration: none; }
-.mini-link:hover { text-decoration: underline; }
-
-.buffer-list { list-style: none; margin: 0; padding: 0; }
-.buffer-list li { display: flex; align-items: center; gap: 16px; padding: 16px 4px; border-bottom: 1px solid #eef1f4; flex-wrap: wrap; }
-.buffer-list li:last-child { border-bottom: none; }
-.buf-pr { font-size: 13px; font-weight: 700; color: #4338ca; background: #eef2ff; padding: 3px 9px; border-radius: 7px; flex: none; }
-.buf-main { flex: 1 1 240px; min-width: 0; }
-.buf-title { margin: 0; font-weight: 600; font-size: 15.5px; }
-.buf-meta { margin: 3px 0 0; font-size: 13px; color: #57606a; }
-.buf-tag { font-size: 12.5px; color: #57606a; border: 1px dashed #c6ccd4; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
-
-.footer { background: #16191d; color: #c7cdd4; padding: 44px 0; }
-.foot-inner { display: flex; flex-direction: column; gap: 12px; }
-.foot-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: #ffffff; font-size: 16px; }
-.footer p { margin: 0; font-size: 14.5px; line-height: 1.6; max-width: 660px; }
-.foot-note { color: #98a2ad; font-size: 13px; }
-
-.overlay { position: fixed; inset: 0; background: rgba(13,17,23,0.55); display: flex; align-items: center; justify-content: center; padding: 18px; z-index: 60; }
-.modal { background: #ffffff; border-radius: 16px; width: 100%; max-width: 500px; padding: 24px; box-shadow: 0 24px 60px rgba(0,0,0,0.3); max-height: 92vh; overflow-y: auto; }
-.modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 6px; }
-.modal-head h3 { margin: 0 0 4px; font-size: 20px; }
-.modal-sub { margin: 0; font-size: 13.5px; color: #57606a; }
-.icon-btn { border: 1px solid #d0d7de; background: #ffffff; border-radius: 8px; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: #57606a; }
-.icon-btn:hover { background: #f3f4f6; }
-.field-label { display: block; font-size: 13px; font-weight: 700; color: #24292f; margin: 18px 0 8px; }
-.check-list { display: flex; flex-direction: column; gap: 2px; }
-.check-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 9px; cursor: pointer; font-size: 14.5px; }
-.check-row:hover { background: #f6f8fa; }
-.check-row input { width: 16px; height: 16px; accent-color: #4f46e5; flex: none; }
-.check-path { font-size: 13.5px; font-weight: 600; }
-.check-desc { color: #57606a; font-size: 13px; }
-input[type='range'] { width: 100%; accent-color: #4f46e5; }
-.range-row { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: #57606a; margin-top: 6px; }
-.range-row strong { color: #1f2328; }
-.modal-note { font-size: 13.5px; line-height: 1.55; color: #3f4954; background: #f6f8fa; border: 1px solid #e4e8ec; border-radius: 10px; padding: 11px 13px; margin: 18px 0; }
-
-.toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #1f2328; color: #ffffff; padding: 12px 18px; border-radius: 11px; font-size: 15px; display: flex; align-items: center; gap: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.25); z-index: 70; max-width: min(92vw, 540px); }
-.toast svg { color: #7ee787; flex: none; }
-
-@media (max-width: 640px) {
-  .hero { padding: 52px 0 46px; }
-  .sec { padding: 48px 0; }
-  .card { padding: 18px; }
-}
-`;
-
-/* ---------------------------------- app ---------------------------------- */
-
+/* ---------------- app ---------------- */
 export default function App() {
-  const [prId, setPrId] = useState(142);
+  const [prId, setPrId] = useState(412);
   const [phase, setPhase] = useState<'idle' | 'running' | 'done'>('idle');
-  const [revealed, setRevealed] = useState(0);
-  const [budget, setBudget] = useState(120);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
   const [installed, setInstalled] = useState(false);
-  const [paths, setPaths] = useState([
-    { path: 'AGENTS.md', desc: 'root operating manual', on: true },
-    { path: 'CLAUDE.md', desc: 'Claude-specific overrides', on: false },
-    { path: 'skills/**/SKILL.md', desc: 'packaged skill bundles', on: true },
-    { path: '.cursor/rules/*.mdc', desc: 'Cursor rule files', on: false },
-  ]);
 
-  const pr = PRS.find((p) => p.id === prId) ?? PRS[0];
-  const tasks = BASE.map((b, i) => ({ ...b, after: pr.afterFlags[i] }));
-  const baseScore = (BASE.filter((b) => b.before).length / BASE.length) * 100;
-  const newScore = (tasks.filter((t) => t.after).length / tasks.length) * 100;
-  const delta = newScore - baseScore;
-  const overBudget = pr.tokens > budget;
-  const strictImprove = newScore > baseScore;
-  const mergeable = !overBudget && strictImprove;
-
-  const timers = useRef<number[]>([]);
-  const clearTimers = () => { timers.current.forEach((t) => clearTimeout(t)); timers.current = []; };
-  useEffect(() => clearTimers, []);
-
-  const selectPr = (id: number) => { clearTimers(); setPrId(id); setPhase('idle'); setRevealed(0); };
-
-  const startRun = () => {
-    clearTimers();
-    setPhase('running');
-    setRevealed(0);
-    const n = tasks.length;
-    for (let i = 1; i <= n; i++) timers.current.push(window.setTimeout(() => setRevealed(i), 420 + i * 430));
-    timers.current.push(window.setTimeout(() => setPhase('done'), 420 + n * 430 + 260));
-  };
-
-  const afterState = (i: number): 'pending' | 'running' | 'pass' | 'fail' => {
-    if (phase === 'idle') return 'pending';
-    if (i < revealed) return tasks[i].after ? 'pass' : 'fail';
-    if (i === revealed && phase === 'running') return 'running';
-    return 'pending';
-  };
-
-  const reasons: string[] = [];
-  if (overBudget) reasons.push('Learning-rate budget exceeded — ' + pr.tokens + ' tokens changed against a ' + budget + '-token cap.');
-  if (!strictImprove) {
-    reasons.push(delta === 0
-      ? 'Held-out score flat at ' + fmt(baseScore) + '%. The acceptance rule requires a strict improvement to merge.'
-      : 'Held-out score regressed ' + fmt(baseScore) + '% → ' + fmt(newScore) + '% (' + fmt(delta) + ' pts).');
-  }
-  if (mergeable) reasons.push('Held-out score improved ' + fmt(baseScore) + '% → ' + fmt(newScore) + '% (+' + fmt(delta) + ' pts) inside the ' + budget + '-token budget.');
+  const pr = PRS.find((p) => p.id === prId) as PR;
+  const improves = pr.candPass > pr.basePass;
+  const budgetOk = pr.used <= pr.cap;
+  const gatePass = improves && budgetOk;
+  const d = ((pr.candPass - pr.basePass) / pr.total) * 100;
 
   useEffect(() => {
-    if (!modalOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setModalOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [modalOpen]);
-
-  useEffect(() => {
-    if (!toast) return;
-    const t = window.setTimeout(() => setToast(null), 3800);
+    if (phase !== 'running') return;
+    if (tick >= pr.tasks.length) {
+      const t = setTimeout(() => setPhase('done'), 420);
+      return () => clearTimeout(t);
+    }
+    const t = setTimeout(() => setTick(tick + 1), 240);
     return () => clearTimeout(t);
-  }, [toast]);
+  }, [phase, tick, pr]);
 
+  const select = (id: number) => {
+    setPrId(id);
+    setPhase('idle');
+    setTick(0);
+  };
+  const run = () => {
+    setTick(0);
+    setPhase('running');
+  };
   const install = () => {
     setInstalled(true);
-    setModalOpen(false);
-    const count = paths.filter((p) => p.on).length;
-    setToast('SkillGate installed — gate active on ' + count + ' skill path' + (count === 1 ? '' : 's') + ' in acme/agent-platform.');
+    const el = document.getElementById('demo');
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const togglePath = (i: number) => {
-    setPaths((prev) => prev.map((p, idx) => (idx === i ? { ...p, on: !p.on } : p)));
-  };
+  const statusNode =
+    phase === 'idle' ? (
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, color: C.faint, fontSize: 14.5 }}><IcClock size={15} /> Waiting — run the held-out validation</span>
+    ) : phase === 'running' ? (
+      <span className='sg-run' style={{ display: 'inline-flex', alignItems: 'center', gap: 9, color: C.violetHi, fontSize: 14.5 }}><IcClock size={15} /> Replaying the held-out task set ({pr.total} tasks)…</span>
+    ) : gatePass ? (
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, color: C.pass, fontSize: 14.5 }}><IcCheck size={15} /> Passing — merge allowed · {pr.dur}</span>
+    ) : (
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, color: C.fail, fontSize: 14.5 }}><IcX size={15} /> Failing — merge blocked · {pr.dur}</span>
+    );
 
   return (
-    <div id='top'>
+    <div style={{ background: C.bg, color: C.text, minHeight: '100vh' }}>
       <style>{CSS}</style>
 
-      <header className='topbar'>
-        <div className='wrap bar-inner'>
-          <a className='brand' href='#top' aria-label='SkillGate home'>
-            <Logo />
-            <span className='brand-text'>
-              <span className='brand-name'>SkillGate</span>
-              <span className='brand-tag'>Regression-blocking CI for agent skills</span>
-            </span>
-          </a>
-          <nav className='nav' aria-label='Sections'>
-            <a href='#how'>How it works</a>
-            <a href='#demo'>Live gate</a>
-            <a href='#history'>Why it works</a>
-            <a href='#buffer'>Buffer</a>
+      {/* header */}
+      <header style={{ position: 'sticky', top: 0, zIndex: 50, background: 'rgba(10,14,22,0.88)', backdropFilter: 'blur(10px)', borderBottom: '1px solid ' + C.lineSoft }}>
+        <div style={{ ...wrapStyle, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '13px 20px' }}>
+          <Logo />
+          <div>
+            <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: '.2px' }}>SkillGate</div>
+            <div style={{ fontSize: 12.5, color: C.faint, marginTop: 1 }}>Regression-blocking CI for agent skill edits</div>
+          </div>
+          <nav aria-label='Primary' style={{ marginLeft: 'auto', display: 'flex', gap: 2, flexWrap: 'wrap' }}>
+            <a className='navlink' href='#demo'>Live demo</a>
+            <a className='navlink' href='#curve'>Curve</a>
+            <a className='navlink' href='#buffer'>Buffer</a>
+            <a className='navlink' href='#how'>How it works</a>
           </nav>
-          <button className='btn btn-primary btn-sm' data-cta onClick={() => setModalOpen(true)}>
-            <Icon name='shield' size={15} />Install
-          </button>
         </div>
       </header>
 
-      <main>
-        <section className='hero'>
-          <div className='wrap'>
-            <p className='eyebrow'><span className='dot' />SkillGate · GitHub App for agent skill files</p>
-            <h1>Silent skill regressions become blocking CI failures.</h1>
-            <p className='lede'>
-              SkillGate installs a required check on repos holding <code>AGENTS.md</code>, <code>CLAUDE.md</code> and <code>SKILL.md</code> packages. Every proposed edit runs on a held-out set of the repo's own recurring tasks under deterministic verifiers — and the merge is allowed only if the score strictly improves.
+      {/* hero */}
+      <section style={{ padding: '72px 0 48px', background: 'radial-gradient(900px 420px at 12% -10%, rgba(106,88,232,0.20), transparent 60%)' }}>
+        <div style={{ ...wrapStyle, display: 'flex', flexWrap: 'wrap', gap: 48, alignItems: 'center' }}>
+          <div style={{ flex: '1.1 1 460px', minWidth: 0 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 650, color: C.violetHi, background: C.violetSoft, border: '1px solid rgba(143,124,255,0.35)', borderRadius: 999, padding: '5px 12px' }}>
+              <span style={{ width: 7, height: 7, borderRadius: 999, background: C.violetHi }} /> SkillGate · GitHub App for agent-skill repos
+            </span>
+            <h1 style={{ fontSize: 'clamp(34px, 5.2vw, 52px)', lineHeight: 1.08, letterSpacing: '-0.02em', margin: '18px 0 0' }}>
+              Skill regressions become<br /><span style={{ color: C.violetHi }}>blocking CI failures.</span>
+            </h1>
+            <p style={{ fontSize: 18, lineHeight: 1.55, color: C.muted, maxWidth: 560, margin: '18px 0 0' }}>
+              SkillGate scores every proposed edit to AGENTS.md, CLAUDE.md and SKILL.md on your repo’s own held-out tasks — and blocks the merge unless the score strictly improves.
             </p>
-            <div className='hero-actions'>
-              <button className='btn btn-primary btn-lg' data-cta onClick={() => setModalOpen(true)}>
-                <Icon name='shield' />{installed ? 'Gate active · acme/agent-platform' : 'Install SkillGate on GitHub'}
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 28 }}>
+              <button data-cta='install-skillsgate' className='btnP' onClick={install}>
+                {installed ? 'Installed — see the gate below' : 'Install SkillGate on GitHub'} <IcArrow size={15} color='#fff' />
               </button>
-              <a className='btn btn-lg' href='#demo'>
-                Watch the gate run <Icon name='arrowDown' />
-              </a>
+              <a className='btnS' href='#demo'>Run a live check</a>
             </div>
-            <ul className='hero-facts'>
-              <li><Icon name='shield' />One required check on every skill PR</li>
-              <li><Icon name='clock' />Deterministic verifiers, no LLM judges</li>
-              <li><Icon name='chart' />A monotone skill history, not drift</li>
-            </ul>
+            <div style={{ display: 'flex', gap: '10px 28px', flexWrap: 'wrap', marginTop: 26, fontSize: 13.5, color: C.faint }}>
+              <span><strong style={{ color: C.text }}>52/52</strong> cells won or tied by the rule</span>
+              <span><strong style={{ color: C.text }}>28</strong> held-out tasks in this demo repo</span>
+              <span><strong style={{ color: C.text }}>0</strong> silent regressions shipped</span>
+            </div>
           </div>
-        </section>
 
-        <section className='sec' id='how'>
-          <div className='wrap'>
-            <div className='sec-head'>
-              <p className='eyebrow'><span className='dot' />How it works</p>
-              <h2>Skill files get the protection code already has</h2>
-              <p className='sec-sub'>Teams version AGENTS.md and ship SKILL.md packages like code — but without regression tests. SkillGate treats every edit like a weight update in a training run: it must beat the held-out score, or it does not ship.</p>
-            </div>
-            <div className='steps'>
-              {STEPS.map((s) => (
-                <div className='step' key={s.title}>
-                  <span className='step-ic'><Icon name={s.icon} size={20} /></span>
-                  <h3>{s.title}</h3>
-                  <p>{s.body}</p>
+          <div style={{ flex: '1 1 360px', maxWidth: 470, minWidth: 0 }}>
+            <div style={{ ...cardStyle, padding: 18, boxShadow: '0 24px 60px rgba(0,0,0,0.35)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
+                <span className='mono' style={{ fontSize: 13.5, color: C.muted }}>acme/agent-skills</span>
+                <span className='mono' style={{ fontSize: 13.5, color: C.violetHi }}>PR #413</span>
+                <Chip color={C.violetHi} bg={C.violetSoft} border='transparent'><IcBot size={12} /> self-revision</Chip>
+              </div>
+              <div style={{ fontSize: 16, fontWeight: 650, marginTop: 10 }}>Agent self-revision: streamline testing policy</div>
+              <div className='mono' style={{ fontSize: 12.5, color: C.faint, marginTop: 4 }}>AGENTS.md · +412 −96</div>
+              <div style={{ height: 1, background: C.lineSoft, margin: '14px 0' }} />
+              <div style={{ display: 'flex', gap: 11, alignItems: 'flex-start' }}>
+                <span style={{ marginTop: 2 }}><IcX size={17} color={C.fail} /></span>
+                <div>
+                  <div style={{ fontSize: 14.5, fontWeight: 600 }}>SkillGate / held-out-validation</div>
+                  <div style={{ fontSize: 13, color: C.fail, marginTop: 2 }}>Failing — merge blocked</div>
                 </div>
-              ))}
+              </div>
+              <div style={{ display: 'grid', gap: 6, fontSize: 13.5, color: C.muted, marginTop: 12 }}>
+                <span>18/28 verifiers pass · baseline 22/28</span>
+                <span>learning-rate budget 412/120 changed tokens</span>
+              </div>
+              <button disabled style={{ marginTop: 14, width: '100%', background: C.surface2, color: C.faint, border: '1px solid ' + C.line, borderRadius: 9, padding: '9px 14px', fontSize: 14.5, fontWeight: 600 }}>Merge blocked</button>
+              <div style={{ fontSize: 12.5, color: C.faint, marginTop: 8 }}>Merging is blocked by the required SkillGate check.</div>
             </div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section className='sec sec-alt' id='demo'>
-          <div className='wrap'>
-            <div className='sec-head'>
-              <p className='eyebrow'><span className='dot' />Live gate</p>
-              <h2>Score a real PR against the held-out set</h2>
-              <p className='sec-sub'>Pick a pull request that touches a skill file, run the gate, and watch each deterministic verifier re-run the edited skill from a clean checkout. Merge unlocks only on a strict improvement, inside the learning-rate budget.</p>
+      {/* files strip */}
+      <div style={{ ...wrapStyle, paddingBottom: 10 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+          <span style={{ fontSize: 13.5, color: C.faint }}>Installs on:</span>
+          {['AGENTS.md', 'CLAUDE.md', 'skills/*/SKILL.md', '.cursor/rules', '.claude/skills'].map((f) => (
+            <span key={f} className='mono' style={{ fontSize: 12.5, color: C.muted, background: C.surface, border: '1px solid ' + C.line, borderRadius: 8, padding: '4px 10px' }}>{f}</span>
+          ))}
+        </div>
+      </div>
+
+      {/* live demo */}
+      <section id='demo' style={{ padding: '64px 0 0' }}>
+        <div style={wrapStyle}>
+          <h2 style={h2s}>Run the gate on a live PR</h2>
+          <p style={subs}>Three proposed edits to acme/agent-skills. Pick one, run the held-out validation, and see exactly why it merges — or gets blocked.</p>
+          <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'stretch', marginTop: 30 }}>
+            {/* PR list */}
+            <div style={{ flex: '0 1 300px', minWidth: 260, display: 'grid', gap: 12, alignContent: 'start' }}>
+              {PRS.map((p) => {
+                const selected = p.id === prId;
+                return (
+                  <button key={p.id} onClick={() => select(p.id)} style={{ display: 'block', width: '100%', textAlign: 'left', background: selected ? C.surface2 : C.surface, border: '1px solid ' + (selected ? C.violetHi : C.line), borderRadius: 12, padding: '13px 15px', transition: 'border-color .15s' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span className='mono' style={{ fontSize: 13, color: C.violetHi }}>#{p.id}</span>
+                      {p.kind === 'agent'
+                        ? <Chip color={C.violetHi} bg={C.violetSoft} border='transparent'><IcBot size={12} /> agent</Chip>
+                        : <Chip><IcUser size={12} /> human</Chip>}
+                    </div>
+                    <div style={{ fontSize: 15, fontWeight: 600, marginTop: 7 }}>{p.title}</div>
+                    <div className='mono' style={{ fontSize: 12.5, color: C.faint, marginTop: 5 }}>{p.file}</div>
+                  </button>
+                );
+              })}
+              <div style={{ fontSize: 13, color: C.faint, lineHeight: 1.5, padding: '2px 4px' }}>Each check compares the candidate skill against the merge base of main under the same deterministic verifiers.</div>
             </div>
 
-            <div className='demo-grid'>
-              <div className='col'>
-                <div className='pr-tabs'>
-                  {PRS.map((p) => (
-                    <button key={p.id} className={'pr-tab' + (p.id === prId ? ' active' : '')} aria-pressed={p.id === prId} onClick={() => selectPr(p.id)}>
-                      <span className='pr-tab-num'>PR #{p.id}</span>
-                      <span className='pr-tab-title'>{p.shortTitle}</span>
-                    </button>
+            {/* detail panel */}
+            <div style={{ ...cardStyle, padding: 20, flex: '1 1 520px', minWidth: 0 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                <span className='mono' style={{ fontSize: 13.5, color: C.violetHi }}>#{pr.id}</span>
+                {pr.kind === 'agent'
+                  ? <Chip color={C.violetHi} bg={C.violetSoft} border='transparent'><IcBot size={12} /> agent</Chip>
+                  : <Chip><IcUser size={12} /> human</Chip>}
+                <span className='mono' style={{ fontSize: 12.5, color: C.faint, marginLeft: 'auto' }}>{pr.branch}</span>
+              </div>
+              <h3 style={{ fontSize: 19, margin: '10px 0 2px' }}>{pr.title}</h3>
+              <div className='mono' style={{ fontSize: 13, color: C.muted, display: 'flex', alignItems: 'center', gap: 7 }}><IcDoc size={13} color={C.faint} /> {pr.file}</div>
+
+              <div aria-live='polite' style={{ marginTop: 16, display: 'flex', alignItems: 'center', padding: '11px 14px', borderRadius: 10, background: C.surface2, border: '1px solid ' + C.lineSoft }}>
+                {statusNode}
+              </div>
+
+              {/* diff */}
+              <div style={{ marginTop: 18 }}>
+                <div style={{ fontSize: 13, color: C.faint, marginBottom: 8, display: 'flex', gap: 8, alignItems: 'center' }}><IcDoc size={14} /> Proposed edit — bounded add / delete / replace</div>
+                <div style={{ border: '1px solid ' + C.lineSoft, borderRadius: 10, background: '#0c1119', overflowX: 'auto' }}>
+                  {pr.diff.map((l, i) => (
+                    <div key={i} style={{ display: 'flex', fontFamily: MONO, fontSize: 13, lineHeight: 1.7, whiteSpace: 'pre', background: l.k === 'del' ? C.failSoft : l.k === 'add' ? C.passSoft : 'transparent' }}>
+                      <span style={{ width: 22, flexShrink: 0, textAlign: 'center', color: l.k === 'del' ? C.fail : l.k === 'add' ? C.pass : C.faint, userSelect: 'none' }}>{l.k === 'del' ? '−' : l.k === 'add' ? '+' : ' '}</span>
+                      <span style={{ color: l.k === 'ctx' ? C.muted : C.text, paddingRight: 14 }}>{l.t || ' '}</span>
+                    </div>
                   ))}
-                </div>
-                <div className='card'>
-                  <div className='pr-head'>
-                    <div className='avatar' aria-hidden='true'>{pr.author.slice(0, 2).toUpperCase()}</div>
-                    <div className='pr-head-text'>
-                      <h3>{pr.title}</h3>
-                      <p className='pr-meta'><Icon name='branch' size={14} />{pr.branch} · merges into <span className='mono'>main</span></p>
-                    </div>
-                  </div>
-                  <div className='diff'>
-                    <div className='diff-head'>
-                      <span className='mono'>{pr.file}</span>
-                      <span>proposed edit · {pr.tokens} tokens changed</span>
-                    </div>
-                    <div className='diff-body'>
-                      {pr.diff.map((l, i) => (
-                        <div key={i} className={'dl ' + l.kind}>{l.kind === 'add' ? '+ ' : l.kind === 'del' ? '- ' : '  '}{l.text}</div>
-                      ))}
-                    </div>
-                  </div>
                 </div>
               </div>
 
-              <div className='col'>
-                <div className='card'>
-                  <button className='btn btn-primary btn-lg btn-block' onClick={startRun} disabled={phase === 'running'}>
-                    <Icon name={phase === 'done' ? 'clock' : 'play'} />
-                    {phase === 'running' ? 'Scoring edit on the held-out set…' : phase === 'done' ? 'Re-run the gate' : 'Run the gate on this PR'}
-                  </button>
-                  <p className='run-status' aria-live='polite'>
-                    {phase === 'idle' && '8 verifiers queued · the edited skill runs each task from a clean checkout'}
-                    {phase === 'running' && 'Running verifier ' + Math.min(revealed + 1, tasks.length) + ' of ' + tasks.length + '…'}
-                    {phase === 'done' && (mergeable ? 'Gate complete — merge unlocked.' : 'Gate complete — merge blocked.')}
-                  </p>
+              {/* budget */}
+              <div style={{ marginTop: 18 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 6 }}>
+                  <span style={{ fontSize: 13.5, color: C.muted, fontWeight: 650 }}>Textual learning-rate budget</span>
+                  <span className='mono' style={{ fontSize: 13, color: !budgetOk ? C.fail : pr.used / pr.cap > 0.6 ? C.amber : C.muted }}>{pr.used} / {pr.cap} changed tokens</span>
                 </div>
+                <div style={{ height: 8, borderRadius: 999, background: C.surface2, border: '1px solid ' + C.lineSoft, marginTop: 8, overflow: 'hidden' }}>
+                  <div style={{ height: '100%', width: Math.min(100, (pr.used / pr.cap) * 100) + '%', background: !budgetOk ? C.fail : pr.used / pr.cap > 0.6 ? C.amber : C.pass, borderRadius: 999 }} />
+                </div>
+                {!budgetOk && <div style={{ fontSize: 13, color: C.fail, marginTop: 7 }}>Edit is too large for one step — split it into smaller, individually verifiable changes.</div>}
+              </div>
 
-                <div className='card'>
-                  <p className='card-label'>Held-out score · 8 tasks</p>
-                  <div className='score-row'>
-                    <div className='score'>
-                      <span className='score-num'>{fmt(baseScore)}<small>%</small></span>
-                      <span className='score-label'>base · on main</span>
+              {/* run */}
+              <div style={{ marginTop: 18 }}>
+                <button onClick={run} disabled={phase === 'running'} style={{ display: 'inline-flex', alignItems: 'center', gap: 9, background: phase === 'running' ? C.surface2 : C.violet, color: phase === 'running' ? C.muted : '#fff', border: '1px solid ' + (phase === 'running' ? C.line : 'transparent'), borderRadius: 10, padding: '11px 18px', fontSize: 15.5, fontWeight: 650 }}>
+                  <IcPlay size={13} color={phase === 'running' ? C.muted : '#fff'} />
+                  {phase === 'running' ? 'Running…' : 'Run held-out validation · ' + pr.total + ' tasks'}
+                </button>
+              </div>
+
+              {/* task table */}
+              <div style={{ marginTop: 20 }}>
+                <div style={{ fontSize: 13, color: C.faint, marginBottom: 8 }}>Held-out validation set — {pr.total} recurring tasks, deterministic verifiers (8 shown)</div>
+                <div style={{ border: '1px solid ' + C.lineSoft, borderRadius: 10, overflow: 'hidden' }}>
+                  <div className='taskgrid' style={{ padding: '9px 14px', background: C.surface2, fontSize: 11.5, color: C.faint, fontWeight: 700, letterSpacing: '.5px', textTransform: 'uppercase' }}>
+                    <span>#</span><span>Held-out task</span><span className='hide-sm'>Verifier</span><span>main</span><span>this PR</span>
+                  </div>
+                  {pr.tasks.map((t, i) => {
+                    const st = phase === 'idle' ? 'queued' : phase === 'done' || i < tick ? 'done' : i === tick ? 'run' : 'queued';
+                    return (
+                      <div key={i} className='taskgrid' style={{ padding: '9px 14px', borderTop: '1px solid ' + C.lineSoft, opacity: st === 'queued' ? 0.55 : 1, background: st === 'run' ? C.violetSoft : 'transparent' }}>
+                        <span className='mono' style={{ fontSize: 12.5, color: C.faint }}>{String(i + 1).padStart(2, '0')}</span>
+                        <span style={{ fontSize: 14.5 }}>{t.name}</span>
+                        <span className='mono hide-sm' style={{ fontSize: 12, color: C.faint }}>{t.verifier}</span>
+                        <ResBadge state={st} res={t.base} />
+                        <ResBadge state={st} res={t.cand} />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* summary + verdict */}
+              {phase === 'done' && (
+                <div className='sg-fade' style={{ marginTop: 16, display: 'grid', gap: 12 }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 22px', padding: '12px 16px', background: C.surface2, borderRadius: 10, fontSize: 15 }}>
+                    <span>Baseline (main): <strong>{pr.basePass}/{pr.total}</strong> · {pct(pr.basePass, pr.total)}</span>
+                    <span>This PR: <strong>{pr.candPass}/{pr.total}</strong> · {pct(pr.candPass, pr.total)}</span>
+                    <span style={{ color: d >= 0 ? C.pass : C.fail, fontWeight: 700 }}>Δ {fmtDelta(d)}</span>
+                  </div>
+                  <div aria-live='polite' style={{ border: '1px solid ' + (gatePass ? C.pass : C.fail), background: gatePass ? C.passSoft : C.failSoft, borderRadius: 12, padding: '16px 18px' }}>
+                    <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 8 }}>
+                      {gatePass ? <IcCheck size={18} color={C.pass} /> : <IcX size={18} color={C.fail} />}
+                      <strong style={{ fontSize: 17 }}>{gatePass ? 'Merge allowed' : 'Merge blocked'}</strong>
                     </div>
-                    <span className='score-arrow' aria-hidden='true'>→</span>
-                    <div className='score'>
-                      <span className='score-num'>{phase === 'done' ? fmt(newScore) : phase === 'running' ? '…' : '—'}{phase === 'done' && <small>%</small>}</span>
-                      <span className='score-label'>this PR · after edit</span>
-                    </div>
-                    {phase === 'done' && (
-                      <span className={'delta ' + (delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat')}>
-                        {delta > 0 ? <Icon name='arrowUp' size={12} /> : delta < 0 ? <Icon name='arrowDown' size={12} /> : null}
-                        {delta > 0 ? '+' : ''}{fmt(delta)} pts
-                      </span>
+                    {gatePass ? (
+                      <div style={{ display: 'grid', gap: 7 }}>
+                        <p style={{ margin: 0, fontSize: 15.5, lineHeight: 1.5, color: C.text }}>Held-out score {pct(pr.basePass, pr.total)} → {pct(pr.candPass, pr.total)} ({fmtDelta(d)}) on {pr.total} tasks. Strict improvement — the edit ships.</p>
+                        <p style={{ margin: 0, fontSize: 13.5, color: C.faint }}>Without SkillGate you would have merged on a hunch. With it, this PR carries evidence.</p>
+                      </div>
+                    ) : (
+                      <div style={{ display: 'grid', gap: 7 }}>
+                        <ul style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 6, fontSize: 15, lineHeight: 1.5 }}>
+                          {!improves && <li>Held-out score regressed {pct(pr.basePass, pr.total)} → {pct(pr.candPass, pr.total)} ({fmtDelta(d)}).</li>}
+                          {!budgetOk && <li>Edit exceeds the textual learning-rate budget: {pr.used}/{pr.cap} changed tokens.</li>}
+                          <li>Edit copied to the rejected-edit buffer for reviewers and future optimization runs.</li>
+                        </ul>
+                        <p style={{ margin: 0, fontSize: 13.5, color: C.faint }}>Without SkillGate this merges silently and ships to every agent run this week.</p>
+                      </div>
                     )}
                   </div>
                 </div>
-
-                <div className='card'>
-                  <p className='card-label'>Textual learning-rate budget</p>
-                  <div className='meter'>
-                    <div className={'meter-fill' + (overBudget ? ' over' : '')} style={{ width: Math.min(100, (pr.tokens / budget) * 100) + '%' }} />
-                  </div>
-                  <div className='meter-row'>
-                    <span className='mono'>{pr.tokens} / {budget} tokens</span>
-                    <span className={'pill ' + (overBudget ? 'fail' : 'pass')}>{overBudget ? 'over budget' : 'within budget'}</span>
-                  </div>
-                  <p className='card-note'>Caps how much a single PR may change. Oversized rewrites are rejected outright — they cannot hide behind a lucky run.</p>
-                </div>
-
-                <div className='card'>
-                  <p className='card-label'>Required checks</p>
-                  <ul className='checks'>
-                    <li>
-                      <CheckState ok={phase === 'done' ? !overBudget : null} />
-                      <div>
-                        <p className='check-name mono'>skillgate/learning-rate</p>
-                        <p className='check-detail'>{pr.tokens} tokens changed · cap {budget} tokens per PR</p>
-                      </div>
-                    </li>
-                    <li>
-                      <CheckState ok={phase === 'done' ? strictImprove : null} />
-                      <div>
-                        <p className='check-name mono'>skillgate/held-out-score</p>
-                        <p className='check-detail'>
-                          {phase === 'done' ? fmt(baseScore) + '% → ' + fmt(newScore) + '% · strict improvement required' : 'strict improvement over main required'}
-                        </p>
-                      </div>
-                    </li>
-                  </ul>
-                </div>
-
-                {phase === 'done' ? (
-                  <div className={'verdict ' + (mergeable ? 'ok' : 'bad')} role='status'>
-                    <span className={'verdict-ic ' + (mergeable ? 'ok' : 'bad')}><Icon name={mergeable ? 'check' : 'x'} size={18} /></span>
-                    <div>
-                      <h3 className='verdict-title'>{mergeable ? 'Merge unlocked' : 'Merge blocked'}</h3>
-                      <ul className='verdict-reasons'>
-                        {reasons.map((r, i) => (<li key={i}>{r}</li>))}
-                      </ul>
-                    </div>
-                  </div>
-                ) : (
-                  <div className='verdict idle' role='status'>
-                    <span className='verdict-ic idle'><Icon name='lock' size={18} /></span>
-                    <div>
-                      <h3 className='verdict-title'>Gate not run yet</h3>
-                      <p className='verdict-reason'>Run the gate to score this edit against main. Until it strictly improves the held-out score, the merge button stays disabled.</p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className='card table-card'>
-              <div className='table-head'>
-                <div>
-                  <h3>Held-out validation set</h3>
-                  <p className='card-note'>Eight recurring tasks mined from this repo history, each with a deterministic verifier. The edited skill re-runs all of them from a clean checkout.</p>
-                </div>
-                <span className='pill pending'>{phase === 'done' ? tasks.filter((t) => t.after).length + '/' + tasks.length + ' passing' : 'awaiting run'}</span>
-              </div>
-              <div className='table-scroll'>
-                <table>
-                  <thead>
-                    <tr><th>Recurring task</th><th>Deterministic verifier</th><th>On main</th><th>This PR</th><th>Δ</th></tr>
-                  </thead>
-                  <tbody>
-                    {tasks.map((t, i) => {
-                      const st = afterState(i);
-                      return (
-                        <tr key={t.name}>
-                          <td className='task-name'>{t.name}</td>
-                          <td className='verifier mono'>{t.verifier}</td>
-                          <td><PassPill ok={t.before} /></td>
-                          <td>
-                            {st === 'pending' && <span className='pill pending'>queued</span>}
-                            {st === 'running' && <span className='pill running'><span className='spin' />running</span>}
-                            {(st === 'pass' || st === 'fail') && <PassPill ok={st === 'pass'} />}
-                          </td>
-                          <td>{deltaCell(t, st)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              )}
             </div>
           </div>
-        </section>
-
-        <section className='sec' id='history'>
-          <div className='wrap'>
-            <div className='sec-head'>
-              <p className='eyebrow'><span className='dot' />Why the gate works</p>
-              <h2>The skill file's history becomes a monotone curve</h2>
-              <p className='sec-sub'>Accept-only-on-strict-improvement is the rule that separates reliable skill evolution from degradation. With it, bounded skill edits beat every competitor across 52 model × benchmark × harness cells; without it, self-revision could not reliably beat its own starting point.</p>
-            </div>
-            <div className='history-grid'>
-              <div className='card chart-card'>
-                <div className='chart-legend'>
-                  <span className='lg'><i className='sw gate' />With SkillGate (acceptance rule)</span>
-                  <span className='lg'><i className='sw drift' />Uncontrolled self-revision</span>
-                </div>
-                <HistoryChart />
-                <p className='axis-note'>Held-out score per merged PR · acme/agent-platform · AGENTS.md</p>
-              </div>
-              <div className='col'>
-                <div className='card mini'>
-                  <h3>Failures are kept, not hidden</h3>
-                  <p>Blocked edits land in a rejected-edit buffer with their held-out deltas attached. Reviewers see what was tried, and future optimization runs mine the buffer instead of re-proposing dead ends.</p>
-                  <a href='#buffer' className='mini-link'>See the buffer <Icon name='arrow' size={13} /></a>
-                </div>
-                <div className='card mini'>
-                  <h3>Bounded edits, by design</h3>
-                  <p>Add, delete and replace operations under a textual learning-rate budget mean an edit can never be a disguised rewrite. Small, checkable steps — the same discipline that makes training runs reproducible.</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className='sec sec-alt' id='buffer'>
-          <div className='wrap'>
-            <div className='sec-head'>
-              <p className='eyebrow'><span className='dot' />Rejected-edit buffer</p>
-              <h2>Every dead end, on the record</h2>
-              <p className='sec-sub'>Blocked edits are stored with their held-out deltas instead of vanishing. Reviewers can see what was tried — and optimization runs start from evidence rather than re-proposing known failures.</p>
-            </div>
-            <div className='card'>
-              <ul className='buffer-list'>
-                {BUFFER.map((b) => (
-                  <li key={b.pr}>
-                    <span className='buf-pr mono'>#{b.pr}</span>
-                    <div className='buf-main'>
-                      <p className='buf-title'>{b.title}</p>
-                      <p className='buf-meta'>{b.date} · {b.tokens} tokens · {b.reason}</p>
-                    </div>
-                    <span className={'delta ' + (b.delta < 0 ? 'down' : 'flat')}>{b.delta > 0 ? '+' : ''}{fmt(b.delta)} pts</span>
-                    <span className='buf-tag'>retained for optimization runs</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      <footer className='footer'>
-        <div className='wrap foot-inner'>
-          <div className='foot-brand'>
-            <Logo />
-            <span>SkillGate</span>
-          </div>
-          <p>Skill files are versioned, lifecycle-managed artifacts in production agent stacks. SkillGate gives them the regression protection code has always had.</p>
-          <p className='foot-note'>Interactive prototype — PRs, verifiers and scores are simulated locally in the browser. No external services are called.</p>
         </div>
-      </footer>
+      </section>
 
-      {modalOpen && (
-        <div className='overlay' role='dialog' aria-modal='true' aria-labelledby='modal-title' onClick={(e) => { if (e.target === e.currentTarget) setModalOpen(false); }}>
-          <div className='modal'>
-            <div className='modal-head'>
-              <div>
-                <h3 id='modal-title'>Install SkillGate</h3>
-                <p className='modal-sub'>GitHub App · acme/agent-platform</p>
-              </div>
-              <button className='icon-btn' aria-label='Close install dialog' onClick={() => setModalOpen(false)}>
-                <Icon name='x' size={15} />
+      <CurveSection />
+      <BufferSection />
+      <HowSection />
+
+      {/* final CTA */}
+      <section style={{ padding: '76px 0 24px' }}>
+        <div style={wrapStyle}>
+          <div style={{ borderRadius: 18, border: '1px solid ' + C.violet, background: 'linear-gradient(140deg, rgba(106,88,232,0.22), rgba(106,88,232,0.05))', padding: '42px 28px', textAlign: 'center' }}>
+            <h2 style={{ ...h2s, fontSize: 'clamp(24px, 3.2vw, 32px)' }}>Give your agent skills a ratchet</h2>
+            <p style={{ fontSize: 16.5, color: C.muted, lineHeight: 1.55, maxWidth: 560, margin: '12px auto 0' }}>Every merge either raises the held-out score or it does not ship. Turn skill-file history from a drift curve into a monotone curve.</p>
+            <div style={{ marginTop: 24 }}>
+              <button data-cta='install-skillsgate' className='btnP' onClick={install}>
+                {installed ? 'Installed — see the gate below' : 'Install SkillGate on GitHub'} <IcArrow size={15} color='#fff' />
               </button>
             </div>
-
-            <span className='field-label'>Skill paths to gate</span>
-            <div className='check-list'>
-              {paths.map((p, i) => (
-                <label key={p.path} className='check-row'>
-                  <input type='checkbox' checked={p.on} onChange={() => togglePath(i)} />
-                  <span>
-                    <span className='check-path mono'>{p.path}</span>
-                    <span className='check-desc'> — {p.desc}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
-
-            <label className='field-label' htmlFor='budget-range'>Textual learning-rate budget · tokens per PR</label>
-            <input id='budget-range' type='range' min={40} max={500} step={10} value={budget} onChange={(e) => setBudget(Number(e.target.value))} />
-            <div className='range-row'>
-              <span><strong>{budget} tokens</strong> max edit size</span>
-              <span>repo default: 120</span>
-            </div>
-
-            <p className='modal-note'>
-              <strong>Held-out set auto-detected:</strong> 8 recurring tasks with deterministic verifiers from this repo history. SkillGate adds one required check to every PR touching the selected paths — try raising the budget above 412 to see the regression check block a rewrite on its own.
-            </p>
-
-            <button className='btn btn-primary btn-lg btn-block' data-cta onClick={install}>
-              <Icon name='shield' />Install on acme/agent-platform
-            </button>
+            <div style={{ fontSize: 13.5, color: C.faint, marginTop: 14 }}>Free for public repos · installs in about two minutes</div>
           </div>
         </div>
-      )}
+      </section>
 
-      {toast && (
-        <div className='toast' role='status'>
-          <Icon name='check' size={16} />
-          <span>{toast}</span>
+      {/* footer */}
+      <footer style={{ borderTop: '1px solid ' + C.lineSoft, marginTop: 24, padding: '26px 0 36px' }}>
+        <div style={{ ...wrapStyle, display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Logo size={22} />
+            <div>
+              <div style={{ fontSize: 14.5, fontWeight: 650 }}>SkillGate</div>
+              <div style={{ fontSize: 12.5, color: C.faint }}>Regression-blocking CI for agent skill files</div>
+            </div>
+          </div>
+          <div style={{ fontSize: 12.5, color: C.faint }}>Prototype — all data simulated locally · no external calls</div>
         </div>
-      )}
+      </footer>
     </div>
   );
 }
