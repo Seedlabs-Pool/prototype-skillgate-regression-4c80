@@ -1,71 +1,100 @@
-type IconProps = { size?: number };
+import type { ReactNode } from 'react';
 
-const svgBase = (size: number) => ({
-  width: size,
-  height: size,
-  viewBox: '0 0 24 24',
-  'aria-hidden': true,
-});
+function Svg({ size = 18, children }: { size?: number; children: ReactNode }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox='0 0 24 24'
+      fill='none'
+      stroke='currentColor'
+      strokeWidth={2}
+      strokeLinecap='round'
+      strokeLinejoin='round'
+      aria-hidden='true'
+      focusable='false'
+    >
+      {children}
+    </svg>
+  );
+}
 
-export const LogoMark = ({ size = 28 }: IconProps) => (
-  <svg width={size} height={size} viewBox='0 0 32 32' role='img' aria-label='SkillGate logo'>
-    <rect x='2' y='2' width='28' height='28' rx='8' fill='#6E8EF7' />
-    <path d='M16 5.5l8 3v6.2c0 4.9-3.3 8.5-8 10.3-4.7-1.8-8-5.4-8-10.3V8.5l8-3z' fill='#0B1120' opacity='0.55' />
-    <path d='M12.4 16.4l2.9 2.9 4.9-5.7' fill='none' stroke='#EAF0FF' strokeWidth='2.6' strokeLinecap='round' strokeLinejoin='round' />
-  </svg>
-);
+export function IconCheck({ size = 18 }: { size?: number }) {
+  return <Svg size={size}><polyline points='20 6 9 17 4 12' /></Svg>;
+}
 
-export const IconCheck = ({ size = 16 }: IconProps) => (
-  <svg {...svgBase(size)}><path d='M5 12.5l4.5 4.5L19 7' fill='none' stroke='currentColor' strokeWidth='2.6' strokeLinecap='round' strokeLinejoin='round' /></svg>
-);
+export function IconX({ size = 18 }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <line x1='18' y1='6' x2='6' y2='18' />
+      <line x1='6' y1='6' x2='18' y2='18' />
+    </Svg>
+  );
+}
 
-export const IconX = ({ size = 16 }: IconProps) => (
-  <svg {...svgBase(size)}><path d='M6 6l12 12M18 6L6 18' fill='none' stroke='currentColor' strokeWidth='2.6' strokeLinecap='round' /></svg>
-);
+export function IconPlay({ size = 18 }: { size?: number }) {
+  return <Svg size={size}><polygon points='6 4 20 12 6 20' fill='currentColor' stroke='none' /></Svg>;
+}
 
-export const IconPlay = ({ size = 16 }: IconProps) => (
-  <svg {...svgBase(size)}><path d='M8 5.5v13l10.5-6.5z' fill='currentColor' /></svg>
-);
+export function IconMerge({ size = 18 }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <circle cx='18' cy='18' r='3' />
+      <circle cx='6' cy='6' r='3' />
+      <path d='M6 21V9a9 9 0 0 0 9 9' />
+    </Svg>
+  );
+}
 
-export const IconMerge = ({ size = 16 }: IconProps) => (
-  <svg {...svgBase(size)}>
-    <circle cx='6.5' cy='5.5' r='2.3' fill='currentColor' />
-    <circle cx='6.5' cy='18.5' r='2.3' fill='currentColor' />
-    <circle cx='17.5' cy='12' r='2.6' fill='currentColor' />
-    <path d='M6.5 8v8M8.8 5.5h.8c3.8 0 5.2 3.4 5.5 4.9M8.8 18.5h.8c3.8 0 5.2-3.4 5.5-4.9' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' />
-  </svg>
-);
+export function IconArrowRight({ size = 18 }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <line x1='4' y1='12' x2='19' y2='12' />
+      <polyline points='13 6 19 12 13 18' />
+    </Svg>
+  );
+}
 
-export const IconFlask = ({ size = 16 }: IconProps) => (
-  <svg {...svgBase(size)}>
-    <path d='M10 3v5.2L4.8 17.5a2.2 2.2 0 0 0 2 3.3h10.4a2.2 2.2 0 0 0 2-3.3L14 8.2V3' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' />
-    <path d='M8.5 3h7M7.5 14.5h9' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' />
-  </svg>
-);
+export function IconGauge({ size = 18 }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <path d='M12 15l3.5-3.5' />
+      <path d='M3.5 19a10 10 0 1 1 17 0' />
+    </Svg>
+  );
+}
 
-export const IconShield = ({ size = 16 }: IconProps) => (
-  <svg {...svgBase(size)}>
-    <path d='M12 3l7.5 3v5.6c0 4.6-3.1 8-7.5 9.9-4.4-1.9-7.5-5.3-7.5-9.9V6l7.5-3z' fill='none' stroke='currentColor' strokeWidth='2' strokeLinejoin='round' />
-    <path d='M8.8 12.2l2.3 2.3 4.4-4.6' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' />
-  </svg>
-);
+export function IconBuffer({ size = 18 }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <polygon points='12 2 2 7 12 12 22 7 12 2' />
+      <polyline points='2 17 12 22 22 17' />
+      <polyline points='2 12 12 17 22 12' />
+    </Svg>
+  );
+}
 
-export const IconBranch = ({ size = 16 }: IconProps) => (
-  <svg {...svgBase(size)}>
-    <circle cx='6' cy='5.5' r='2.2' fill='currentColor' />
-    <circle cx='6' cy='18.5' r='2.2' fill='currentColor' />
-    <circle cx='18' cy='8' r='2.2' fill='currentColor' />
-    <path d='M6 7.8v8.4M18 10.3c0 3.6-3.4 4.6-7 4.9' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' />
-  </svg>
-);
+export function IconShield({ size = 18 }: { size?: number }) {
+  return <Svg size={size}><path d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' /></Svg>;
+}
 
-export const IconClock = ({ size = 16 }: IconProps) => (
-  <svg {...svgBase(size)}>
-    <circle cx='12' cy='12' r='8.5' fill='none' stroke='currentColor' strokeWidth='2' />
-    <path d='M12 7.5V12l3 2.5' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' />
-  </svg>
-);
+export function IconGit({ size = 18 }: { size?: number }) {
+  return (
+    <Svg size={size}>
+      <line x1='6' y1='3' x2='6' y2='15' />
+      <circle cx='18' cy='6' r='3' />
+      <circle cx='6' cy='18' r='3' />
+      <path d='M18 9a9 9 0 0 1-9 9' />
+    </Svg>
+  );
+}
 
-export const IconArrow = ({ size = 16 }: IconProps) => (
-  <svg {...svgBase(size)}><path d='M4 12h15M13 6l6 6-6 6' fill='none' stroke='currentColor' strokeWidth='2.2' strokeLinecap='round' strokeLinejoin='round' /></svg>
-);
+export function LogoMark({ size = 34 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox='0 0 32 32' aria-hidden='true' focusable='false'>
+      <rect width='32' height='32' rx='8' fill='#4f46e5' />
+      <path d='M9 15.5l4.2 4.2L23.5 9.4' fill='none' stroke='#ffffff' strokeWidth='3.2' strokeLinecap='round' strokeLinejoin='round' />
+      <path d='M7 26h18' stroke='#c7cbf9' strokeWidth='2.4' strokeLinecap='round' />
+    </svg>
+  );
+}
