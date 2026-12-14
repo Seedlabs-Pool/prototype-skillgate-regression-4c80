@@ -1,100 +1,144 @@
-import type { ReactNode } from 'react';
+interface IconProps {
+  size?: number;
+  className?: string;
+}
 
-function Svg({ size = 18, children }: { size?: number; children: ReactNode }) {
+export function Logo({ size = 26, className }: IconProps) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox='0 0 24 24'
-      fill='none'
-      stroke='currentColor'
-      strokeWidth={2}
-      strokeLinecap='round'
-      strokeLinejoin='round'
-      aria-hidden='true'
-      focusable='false'
-    >
-      {children}
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden="true" focusable="false">
+      <path
+        d="M12 2.7 19.8 5.4v5.8c0 4.9-3.2 8.4-7.8 9.9-4.6-1.5-7.8-5-7.8-9.9V5.4L12 2.7Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M8.4 12.1l2.5 2.5 4.8-5.1"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
 
-export function IconCheck({ size = 18 }: { size?: number }) {
-  return <Svg size={size}><polyline points='20 6 9 17 4 12' /></Svg>;
-}
-
-export function IconX({ size = 18 }: { size?: number }) {
+export function Check({ size = 14, className }: IconProps) {
   return (
-    <Svg size={size}>
-      <line x1='18' y1='6' x2='6' y2='18' />
-      <line x1='6' y1='6' x2='18' y2='18' />
-    </Svg>
+    <svg width={size} height={size} viewBox="0 0 16 16" className={className} aria-hidden="true" focusable="false">
+      <path
+        d="M3.2 8.4l3.2 3.2 6.4-7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
-export function IconPlay({ size = 18 }: { size?: number }) {
-  return <Svg size={size}><polygon points='6 4 20 12 6 20' fill='currentColor' stroke='none' /></Svg>;
-}
-
-export function IconMerge({ size = 18 }: { size?: number }) {
+export function Cross({ size = 14, className }: IconProps) {
   return (
-    <Svg size={size}>
-      <circle cx='18' cy='18' r='3' />
-      <circle cx='6' cy='6' r='3' />
-      <path d='M6 21V9a9 9 0 0 0 9 9' />
-    </Svg>
+    <svg width={size} height={size} viewBox="0 0 16 16" className={className} aria-hidden="true" focusable="false">
+      <path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
   );
 }
 
-export function IconArrowRight({ size = 18 }: { size?: number }) {
+export function Bot({ size = 13, className }: IconProps) {
   return (
-    <Svg size={size}>
-      <line x1='4' y1='12' x2='19' y2='12' />
-      <polyline points='13 6 19 12 13 18' />
-    </Svg>
+    <svg width={size} height={size} viewBox="0 0 16 16" className={className} aria-hidden="true" focusable="false">
+      <rect x="3" y="5.6" width="10" height="7" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M8 5.6V3.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+      <circle cx="8" cy="2.7" r="1" fill="currentColor" />
+      <circle cx="6.2" cy="9.1" r="1" fill="currentColor" />
+      <circle cx="9.8" cy="9.1" r="1" fill="currentColor" />
+    </svg>
   );
 }
 
-export function IconGauge({ size = 18 }: { size?: number }) {
+export function Person({ size = 13, className }: IconProps) {
   return (
-    <Svg size={size}>
-      <path d='M12 15l3.5-3.5' />
-      <path d='M3.5 19a10 10 0 1 1 17 0' />
-    </Svg>
+    <svg width={size} height={size} viewBox="0 0 16 16" className={className} aria-hidden="true" focusable="false">
+      <circle cx="8" cy="5.2" r="2.7" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <path
+        d="M2.9 13.8c.9-2.8 2.7-4.2 5.1-4.2s4.2 1.4 5.1 4.2"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }
 
-export function IconBuffer({ size = 18 }: { size?: number }) {
+export function ArrowDown({ size = 15, className }: IconProps) {
   return (
-    <Svg size={size}>
-      <polygon points='12 2 2 7 12 12 22 7 12 2' />
-      <polyline points='2 17 12 22 22 17' />
-      <polyline points='2 12 12 17 22 12' />
-    </Svg>
+    <svg width={size} height={size} viewBox="0 0 16 16" className={className} aria-hidden="true" focusable="false">
+      <path
+        d="M8 2.5v11M3.8 9.6 8 13.8l4.2-4.2"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
-export function IconShield({ size = 18 }: { size?: number }) {
-  return <Svg size={size}><path d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' /></Svg>;
-}
-
-export function IconGit({ size = 18 }: { size?: number }) {
+export function Plug({ size = 16, className }: IconProps) {
   return (
-    <Svg size={size}>
-      <line x1='6' y1='3' x2='6' y2='15' />
-      <circle cx='18' cy='6' r='3' />
-      <circle cx='6' cy='18' r='3' />
-      <path d='M18 9a9 9 0 0 1-9 9' />
-    </Svg>
+    <svg width={size} height={size} viewBox="0 0 16 16" className={className} aria-hidden="true" focusable="false">
+      <path
+        d="M5.5 1.8v3.4M10.5 1.8v3.4M3.6 5.2h8.8v2.6a4.4 4.4 0 0 1-8.8 0V5.2ZM8 12.2v2.4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
-export function LogoMark({ size = 34 }: { size?: number }) {
+export function Flask({ size = 16, className }: IconProps) {
   return (
-    <svg width={size} height={size} viewBox='0 0 32 32' aria-hidden='true' focusable='false'>
-      <rect width='32' height='32' rx='8' fill='#4f46e5' />
-      <path d='M9 15.5l4.2 4.2L23.5 9.4' fill='none' stroke='#ffffff' strokeWidth='3.2' strokeLinecap='round' strokeLinejoin='round' />
-      <path d='M7 26h18' stroke='#c7cbf9' strokeWidth='2.4' strokeLinecap='round' />
+    <svg width={size} height={size} viewBox="0 0 16 16" className={className} aria-hidden="true" focusable="false">
+      <path
+        d="M6.2 1.8h3.6M7.3 1.8v4.1L3.5 11.5a1.7 1.7 0 0 0 1.5 2.5h6a1.7 1.7 0 0 0 1.5-2.5L8.7 5.9V1.8"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path d="M5.2 10.2h5.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function GateIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" className={className} aria-hidden="true" focusable="false">
+      <path
+        d="M3 14V5.2M13 14V5.2M1.8 5.2h12.4M3 8.2h10"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M5.9 10.6l1.5 1.5 2.9-3.1"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

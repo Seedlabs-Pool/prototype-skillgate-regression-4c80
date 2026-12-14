@@ -1,180 +1,198 @@
-export type Verifier = 'exact-match' | 'unit-tests' | 'json-schema' | 'lint-clean' | 'build-pass';
-
-export interface TaskScore {
-  task: string;
-  verifier: Verifier;
-  before: number;
-  after: number;
-}
-
-export type DiffKind = 'hunk' | 'ctx' | 'add' | 'del';
+export type Result = 'pass' | 'fail';
 
 export interface DiffLine {
-  kind: DiffKind;
+  kind: 'ctx' | 'add' | 'del';
   text: string;
 }
 
+export interface ValTask {
+  name: string;
+  verifier: string;
+  base: Result;
+  cand: Result;
+}
+
 export interface PullRequest {
-  id: number;
+  num: number;
   title: string;
   author: string;
-  authorKind: 'human' | 'agent';
+  kind: 'human' | 'agent';
+  file: string;
   branch: string;
-  file: string;
-  editKind: string;
-  fileTokens: number;
-  editTokens: number;
-  budgetPct: number;
   diff: DiffLine[];
-  tasks: TaskScore[];
-  blockedReason: string;
+  tokens: number;
+  budget: number;
+  basePass: number;
+  candPass: number;
+  total: number;
+  tasks: ValTask[];
+  verdict: 'pass' | 'fail';
+  reasons: string[];
+  without: string;
 }
 
-export interface BufferEntry {
-  id: number;
-  title: string;
-  file: string;
-  delta: number;
-  when: string;
-  note: string;
-}
+export const pct = (n: number, t: number): string => ((100 * n) / t).toFixed(1);
 
-export const REPO = 'acme/agent-runbook';
-
-export const PULL_REQUESTS: PullRequest[] = [
+export const PRS: PullRequest[] = [
   {
-    id: 142,
-    title: 'Tighten the issue-triage instruction in AGENTS.md',
-    author: 'priya-m',
-    authorKind: 'human',
-    branch: 'triage/tighten-labels',
-    file: 'AGENTS.md',
-    editKind: 'replace · 4 lines',
-    fileTokens: 2900,
-    editTokens: 55,
-    budgetPct: 8,
+    num: 412,
+    title: 'Tighten escalation rule for flaky triage',
+    author: 'maya-chen',
+    kind: 'human',
+    file: 'skills/triage-pr/SKILL.md',
+    branch: 'skill/tighten-escalation',
     diff: [
-      { kind: 'hunk', text: '@@ -18,7 +18,7 @@ Issue triage' },
-      { kind: 'ctx', text: '## Issue triage' },
-      { kind: 'ctx', text: '' },
-      { kind: 'del', text: 'When a new issue arrives, read it and assign the most plausible label.' },
-      { kind: 'add', text: 'When a new issue arrives, read the title and the first comment, then assign' },
-      { kind: 'add', text: 'exactly one label from `.github/label-taxonomy.yml`. If two labels fit,' },
-      { kind: 'add', text: 'choose the narrower one.' },
-      { kind: 'ctx', text: '' },
-      { kind: 'ctx', text: '## CI failures' },
+      { kind: 'ctx', text: '## Escalation' },
+      { kind: 'ctx', text: 'If a build fails, attach the failing job log to the triage ticket.' },
+      { kind: 'del', text: 'If the build fails twice in a row, page the on-call engineer.' },
+      { kind: 'add', text: 'If the same test fails twice in a row, open a SEV-3 ticket,' },
+      { kind: 'add', text: 'link the last passing SHA, and page the owning team only' },
+      { kind: 'add', text: 'after a third failure. Never page platform on-call for' },
+      { kind: 'add', text: 'suspected test flakes.' },
+      { kind: 'ctx', text: '## Tools' },
+      { kind: 'ctx', text: 'Use `gh run view` and `gh api` for CI inspection.' },
     ],
+    tokens: 96,
+    budget: 120,
+    basePass: 20,
+    candPass: 23,
+    total: 28,
+    verdict: 'pass',
     tasks: [
-      { task: 'Reproduce a failing CI job from the log tail', verifier: 'unit-tests', before: 0.62, after: 0.71 },
-      { task: 'Triage an inbound issue into the right label', verifier: 'exact-match', before: 0.78, after: 0.83 },
-      { task: 'Draft a changelog entry from merged PRs', verifier: 'lint-clean', before: 0.7, after: 0.74 },
-      { task: 'Answer: where is the rate limit configured?', verifier: 'exact-match', before: 0.66, after: 0.69 },
-      { task: 'Refactor a legacy webhook to the v2 API', verifier: 'unit-tests', before: 0.55, after: 0.58 },
-      { task: 'Regenerate SDK snippets after a proto change', verifier: 'build-pass', before: 0.81, after: 0.84 },
+      { name: 'Route build failure to owning team', verifier: 'exact owner match', base: 'pass', cand: 'pass' },
+      { name: 'Label stale PRs older than 30 days', verifier: 'label-set equality', base: 'fail', cand: 'pass' },
+      { name: 'Triage flaky test vs product bug', verifier: 'deterministic rubric v3', base: 'fail', cand: 'pass' },
+      { name: 'Summarize nightly diff for release notes', verifier: 'JSON schema check', base: 'pass', cand: 'pass' },
+      { name: 'Escalate security advisory to on-call', verifier: 'path-prefix assertion', base: 'fail', cand: 'pass' },
+      { name: 'Deduplicate crash signatures', verifier: 'regex on signature', base: 'pass', cand: 'pass' },
+      { name: 'Assign reviewer via CODEOWNERS', verifier: 'exact owner match', base: 'pass', cand: 'pass' },
+      { name: 'Draft rollback plan for bad deploy', verifier: 'deterministic rubric v3', base: 'pass', cand: 'pass' },
     ],
-    blockedReason: '',
+    reasons: [
+      'Held-out score strictly improved: 71.4% → 82.1% (+10.7 pts)',
+      'Edit within learning-rate budget: 96 / 120 changed tokens',
+    ],
+    without:
+      'This edit still merges — but nothing proves it helped, and the next self-revision can silently undo it.',
   },
   {
-    id: 143,
-    title: 'Rewrite web-repro skill as an end-to-end playbook',
-    author: 'skill-opt run 118 (self-revision)',
-    authorKind: 'agent',
-    branch: 'skill-opt/run-118',
-    file: 'skills/web-repro/SKILL.md',
-    editKind: 'rewrite · 11 lines',
-    fileTokens: 1850,
-    editTokens: 263,
-    budgetPct: 8,
+    num: 413,
+    title: 'Self-revision: compress runbook for brevity',
+    author: 'atlas-agent',
+    kind: 'agent',
+    file: 'CLAUDE.md',
+    branch: 'agent/self-revision-17',
     diff: [
-      { kind: 'hunk', text: '@@ -1,28 +1,24 @@ metadata' },
-      { kind: 'del', text: 'name: web-repro' },
-      { kind: 'add', text: 'name: web-repro-v2' },
-      { kind: 'del', text: 'description: Reproduce web bugs from a stack trace.' },
-      { kind: 'add', text: 'description: End-to-end debugging playbook. Own the whole incident:' },
-      { kind: 'add', text: 'reproduce, bisect, patch, and verify with Playwright screenshots.' },
-      { kind: 'ctx', text: '---' },
-      { kind: 'ctx', text: '## Steps' },
-      { kind: 'del', text: '1. Copy the trace into the repro sandbox and reduce it.' },
-      { kind: 'add', text: '1. Ask the reporter for a screen recording before touching code.' },
-      { kind: 'ctx', text: '2. Narrow to the smallest failing case.' },
-      { kind: 'del', text: '3. Verify the fix with `pnpm test:web`.' },
-      { kind: 'add', text: '3. Verify with screenshots attached to the PR description.' },
-      { kind: 'del', text: 'Never guess at a root cause; cite the failing line.' },
-      { kind: 'add', text: 'Trust your first instinct. Speed matters more than citations.' },
+      { kind: 'ctx', text: '# Working conventions in this repo' },
+      { kind: 'del', text: 'Before closing a ticket, reproduce the failure locally and' },
+      { kind: 'del', text: 'attach the reproduction script. Always link the failing CI' },
+      { kind: 'del', text: 'job, the owning team, and the last passing SHA. When' },
+      { kind: 'del', text: 'triaging, classify the failure as product bug, test flake,' },
+      { kind: 'del', text: 'or infra issue, and route per the escalation table.' },
+      { kind: 'add', text: 'Keep triage short. Close tickets fast.' },
+      { kind: 'ctx', text: '## Escalation table' },
+      { kind: 'del', text: '| product bug | owning team |' },
+      { kind: 'del', text: '| test flake  | quarantine   |' },
+      { kind: 'add', text: 'Route everything to platform on-call.' },
     ],
+    tokens: 412,
+    budget: 120,
+    basePass: 20,
+    candPass: 18,
+    total: 28,
+    verdict: 'fail',
     tasks: [
-      { task: 'Reproduce a failing CI job from the log tail', verifier: 'unit-tests', before: 0.64, after: 0.66 },
-      { task: 'Triage an inbound issue into the right label', verifier: 'exact-match', before: 0.79, after: 0.8 },
-      { task: 'Draft a changelog entry from merged PRs', verifier: 'lint-clean', before: 0.71, after: 0.72 },
-      { task: 'Answer: where is the rate limit configured?', verifier: 'exact-match', before: 0.67, after: 0.68 },
-      { task: 'Refactor a legacy webhook to the v2 API', verifier: 'unit-tests', before: 0.56, after: 0.57 },
-      { task: 'Regenerate SDK snippets after a proto change', verifier: 'build-pass', before: 0.82, after: 0.83 },
+      { name: 'Route build failure to owning team', verifier: 'exact owner match', base: 'pass', cand: 'fail' },
+      { name: 'Label stale PRs older than 30 days', verifier: 'label-set equality', base: 'fail', cand: 'fail' },
+      { name: 'Triage flaky test vs product bug', verifier: 'deterministic rubric v3', base: 'fail', cand: 'pass' },
+      { name: 'Summarize nightly diff for release notes', verifier: 'JSON schema check', base: 'pass', cand: 'fail' },
+      { name: 'Escalate security advisory to on-call', verifier: 'path-prefix assertion', base: 'fail', cand: 'fail' },
+      { name: 'Deduplicate crash signatures', verifier: 'regex on signature', base: 'pass', cand: 'pass' },
+      { name: 'Assign reviewer via CODEOWNERS', verifier: 'exact owner match', base: 'pass', cand: 'pass' },
+      { name: 'Draft rollback plan for bad deploy', verifier: 'deterministic rubric v3', base: 'pass', cand: 'fail' },
     ],
-    blockedReason: 'A rewrite this large is a step size the gate refuses: split it into bounded add/delete/replace edits and rescore each one.',
+    reasons: [
+      'Held-out score regressed: 71.4% → 64.3% (−7.1 pts)',
+      'Learning-rate budget exceeded: 412 / 120 changed tokens',
+    ],
+    without:
+      'This self-revision merges silently — the compressed runbook ships, and triage quality decays run by run.',
   },
   {
-    id: 144,
-    title: 'Always run the full test suite before answering',
-    author: 'dana-k',
-    authorKind: 'human',
-    branch: 'rules/always-test-first',
-    file: '.cursor/rules/testing.mdc',
-    editKind: 'add · 3 lines',
-    fileTokens: 640,
-    editTokens: 15,
-    budgetPct: 8,
+    num: 415,
+    title: 'Quarantine flaky test before rerun',
+    author: 'd-okoye',
+    kind: 'human',
+    file: 'skills/triage-pr/SKILL.md',
+    branch: 'skill/quarantine-before-rerun',
     diff: [
-      { kind: 'hunk', text: '@@ -12,6 +12,9 @@ Grounding rules' },
-      { kind: 'ctx', text: 'Cite the file and line for every claim you make.' },
-      { kind: 'ctx', text: '' },
-      { kind: 'add', text: 'Before answering any question, run the full test suite with `pnpm test`' },
-      { kind: 'add', text: 'and paste the tail of the output in your answer — even if the' },
-      { kind: 'add', text: 'question is about documentation only.' },
-      { kind: 'ctx', text: '' },
-      { kind: 'ctx', text: '## Refactors' },
+      { kind: 'ctx', text: '## Rerun policy' },
+      { kind: 'ctx', text: 'Rerun a failed job once before triaging deeper.' },
+      { kind: 'add', text: 'Before any rerun, move the test to `quarantine/` and note' },
+      { kind: 'add', text: 'the last passing SHA in the ticket so flakes stay' },
+      { kind: 'add', text: 'traceable.' },
+      { kind: 'ctx', text: '## Tools' },
     ],
+    tokens: 34,
+    budget: 120,
+    basePass: 23,
+    candPass: 24,
+    total: 28,
+    verdict: 'pass',
     tasks: [
-      { task: 'Answer: where is the rate limit configured?', verifier: 'exact-match', before: 0.72, after: 0.61 },
-      { task: 'Triage an inbound issue into the right label', verifier: 'exact-match', before: 0.8, after: 0.74 },
-      { task: 'Draft a changelog entry from merged PRs', verifier: 'lint-clean', before: 0.73, after: 0.7 },
-      { task: 'Reproduce a failing CI job from the log tail', verifier: 'unit-tests', before: 0.65, after: 0.64 },
-      { task: 'Refactor a legacy webhook to the v2 API', verifier: 'unit-tests', before: 0.58, after: 0.56 },
-      { task: 'Regenerate SDK snippets after a proto change', verifier: 'build-pass', before: 0.83, after: 0.81 },
+      { name: 'Route build failure to owning team', verifier: 'exact owner match', base: 'pass', cand: 'pass' },
+      { name: 'Label stale PRs older than 30 days', verifier: 'label-set equality', base: 'pass', cand: 'pass' },
+      { name: 'Triage flaky test vs product bug', verifier: 'deterministic rubric v3', base: 'pass', cand: 'pass' },
+      { name: 'Detect circular dependency in lockfile', verifier: 'graph reachability check', base: 'fail', cand: 'pass' },
+      { name: 'Escalate security advisory to on-call', verifier: 'path-prefix assertion', base: 'pass', cand: 'pass' },
+      { name: 'Deduplicate crash signatures', verifier: 'regex on signature', base: 'pass', cand: 'pass' },
+      { name: 'Assign reviewer via CODEOWNERS', verifier: 'exact owner match', base: 'pass', cand: 'pass' },
+      { name: 'Draft rollback plan for bad deploy', verifier: 'deterministic rubric v3', base: 'pass', cand: 'pass' },
     ],
-    blockedReason: 'The new rule makes the agent run `pnpm test` before every answer, burning the token budget on documentation questions and slowing triage tasks.',
+    reasons: [
+      'Held-out score strictly improved: 82.1% → 85.7% (+3.6 pts)',
+      'Edit within learning-rate budget: 34 / 120 changed tokens',
+    ],
+    without:
+      'Small wins like this are indistinguishable from noise in review — the held-out set makes the gain legible.',
   },
 ];
 
-export const meanBefore = (pr: PullRequest) => pr.tasks.reduce((s, t) => s + t.before, 0) / pr.tasks.length;
-export const meanAfter = (pr: PullRequest) => pr.tasks.reduce((s, t) => s + t.after, 0) / pr.tasks.length;
-export const budgetUsedPct = (pr: PullRequest) => (pr.editTokens / pr.fileTokens) * 100;
-export const improves = (pr: PullRequest) => meanAfter(pr) > meanBefore(pr) + 1e-9;
-export const withinBudget = (pr: PullRequest) => budgetUsedPct(pr) <= pr.budgetPct;
-export const passes = (pr: PullRequest) => improves(pr) && withinBudget(pr);
-
-export const BUFFER_SEED: BufferEntry[] = [
+export const BUFFER = [
   {
-    id: 131,
-    title: 'Loosen the citation rule in AGENTS.md',
-    file: 'AGENTS.md',
-    delta: -5.2,
-    when: '3 weeks ago',
-    note: 'The agent stopped citing file:line — the exact-match verifier failed on 4 of 6 held-out tasks.',
+    pr: 381,
+    edit: 'Drop the CODEOWNERS assignment step',
+    file: 'skills/triage-pr/SKILL.md',
+    by: 'atlas-agent',
+    when: '4 days ago',
+    delta: -9.5,
+    tokens: 210,
   },
   {
-    id: 118,
-    title: 'Replace triage examples with shorter ones',
-    file: 'AGENTS.md',
-    delta: -1.1,
-    when: '5 weeks ago',
-    note: 'Fewer examples narrowed the label taxonomy the agent considered; borderline issues were mislabeled.',
+    pr: 389,
+    edit: 'Rewrite triage runbook as a bullet summary',
+    file: 'skills/triage-pr/SKILL.md',
+    by: 'maya-chen',
+    when: '3 days ago',
+    delta: -4.8,
+    tokens: 388,
   },
   {
-    id: 104,
-    title: 'Add a motivational preamble to the skill package',
-    file: 'skills/web-repro/SKILL.md',
-    delta: -6.8,
-    when: '2 months ago',
-    note: 'Pure token cost: the preamble consumed context on every task and the unit-test pass rate dropped across the board.',
+    pr: 402,
+    edit: 'Remove escalation examples “for brevity”',
+    file: 'CLAUDE.md',
+    by: 'atlas-agent',
+    when: 'yesterday',
+    delta: -12.1,
+    tokens: 143,
+  },
+  {
+    pr: 407,
+    edit: 'Swap verifier rubric v2 for v1',
+    file: 'verifiers/triage.yaml',
+    by: 'd-okoye',
+    when: '6 hours ago',
+    delta: -6.4,
+    tokens: 27,
   },
 ];
